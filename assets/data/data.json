@@ -474,6 +474,26 @@
         ]
       },
       {
+        "category": "filter-app",
+        "image": "assets/img/portfolio/babymonitor_pro.jpg",
+        "title": "BabyMonitor Pro",
+        "shortDescription": "Turn any spare phone, tablet or laptop into a baby monitor over your home WiFi: live video and sound, motion and sound alerts, and no cloud, no accounts and no internet.",
+        "description": "BabyMonitor Pro is a joint project with <b style='color: #007bff;'>Hazem Afaneh</b>. One device runs as the <b style='color: #f1a700;'>Camera</b> in the nursery and streams straight to as many <b style='color: #f1a700;'>Viewers</b> as you have open, all over your own WiFi: <b style='color: #28a745;'>no cloud, no accounts, no recording and no internet connection</b>. Video and audio never leave the network.<br><br>It is built with <b style='color: #6f42c1;'>Kotlin Multiplatform and Compose Multiplatform</b> from one shared codebase for <b>Android, iOS, desktop and the web</b>. The camera runs on Android, iOS and desktop with an embedded Ktor server; the web build is viewer-only, since a browser cannot host a server. Video is MJPEG over HTTP and audio is raw PCM over WebSocket, deliberately simple and identical on every platform, with no native media dependencies. Cameras are found automatically with <b style='color: #17a2b8;'>mDNS</b>, or paired by scanning a QR code.<br><br><b style='color: #dc3545;'>Motion and sound alerts</b> wake the parent with wording based on what was actually measured, with separate sensitivity for each and a listen-when-alerted mode. While a session runs, it lives on the system's own surface: an iOS <b style='color: #ff6347;'>Live Activity</b> on the Lock Screen and Dynamic Island, and a <b style='color: #ff6347;'>Live Update</b> on Android 16.<br><br>My part centred on making it dependable at night and on the big screen: <b style='color: #00897b;'>Android TV</b> as a first-class viewer with full remote control, a settings tab covering both roles, changing the nursery camera's settings from the watching device, staying alive with the screen locked or the app in the background, the camera's battery, temperature and sensor levels always in view, low-bandwidth mode, zoom and a popup player. Along the way I found and fixed two bugs that had been there from the start: sound alerts that could never fire, and a video stream that dropped every 15 seconds.<br><br>Coming soon to Google Play and the App Store.",
+        "galleryGroup": "portfolio-gallery-app",
+        "stack": "Kotlin Multiplatform | Compose Multiplatform | Ktor | CameraX | AVFoundation | SwiftUI",
+        "platform": "Android | Android TV | iOS | Desktop | Web",
+        "client": "Munes Bani Fawaz & Hazem Afaneh",
+        "projectDate": "Sep 27, 2026",
+        "projectURL": "https://github.com/HazemAfaneh/BabyMonitorPro",
+        "projectURLText": "GitHub Repository",
+        "featured": true,
+        "highlights": [
+          "One Kotlin Multiplatform codebase for Android, iOS, desktop and web",
+          "Live video, sound and alerts over local WiFi, nothing leaves the network",
+          "Android TV viewer, iOS Live Activities and Android 16 Live Updates"
+        ]
+      },
+      {
         "category": "filter-project",
         "image": "assets/img/portfolio/kb_portal.jpg",
         "title": "KB Portal: My Mind as an Interactive AI",
