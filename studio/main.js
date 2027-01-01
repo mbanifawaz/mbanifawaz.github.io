@@ -356,6 +356,8 @@ function layoutParams() {
   camK[2][0].set(0, 1.1, 9.4 * zM); camK[2][1].set(0, -.15, -2);
   camK[3][0].set(0, 4.6, 8.6 * zM); camK[3][1].set(0, -2, -2);
   camK[4][0].set(0, 0, 10.5 * zM); camK[4][1].set(0, .7, 0);
+  // no Work chapter: its stage doubles up with About, so it keeps About's camera
+  if (!hasWork) { camK[2][0].copy(camK[1][0]); camK[2][1].copy(camK[1][1]); }
   // the floor's skyline: one skill level per column, highest in the middle, falling off to the sides
   const lv = ctx.skills.map(s => (+s.level || 0) / 100).sort((a, b) => b - a);
   const mid = (cols - 1) / 2, order = [...Array(cols).keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
@@ -383,6 +385,8 @@ const layouts = [
   },
   (i, t, o) => { o.p.copy(letterP[i]); o.p.y += Math.sin(t * 1.5 + i * .3) * .03; o.s = letterS; o.sy = 1; o.tum = 0; },
 ];
+// no Work chapter: About counts twice toward the stage, so the ring stays the helix instead of showing an empty carousel
+if (!hasWork) layouts[2] = layouts[1];
 
 /* ---------------- the project carousel ---------------- */
 const carousel = new THREE.Group();
@@ -404,7 +408,7 @@ manager.onProgress = (_, done, total) => setLoad(12 + 80 * done / total);
 const loader = new THREE.TextureLoader(manager);
 let dirty = true;
 const cards = featured.map((p, i) => {
-  const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaMap: roundTex, toneMapped: false, side: THREE.DoubleSide, opacity: 0, color: 0xcfcfd4 });
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaMap: roundTex, side: THREE.DoubleSide, opacity: 0, color: 0xcfcfd4 });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
   // no title under the cards: the caption is the one title system (a second one read as a duplicate)
   m.userData = { th: 0, i, poster: null };
@@ -468,7 +472,9 @@ let composer = null, lens = null, scrollVel = 0;
 let vw = canvas.clientWidth || innerWidth, vh = canvas.clientHeight || innerHeight;
 function makeComposer() {
   if (composer || mobile || govLevel >= 2) return;
-  composer = new EffectComposer(renderer);
+  // renderer antialiasing doesn't reach inside the composer: at full quality give it a multisampled target instead
+  const rt = govLevel === 0 ? new THREE.WebGLRenderTarget(vw, vh, { type: THREE.HalfFloatType, samples: 4 }) : undefined;
+  composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(vw, vh), .5, .55, .82));
   composer.addPass(new OutputPass());
@@ -542,7 +548,7 @@ const hudText = $('#hudText'), hudBar = $('#hudBar');
 let hudI = 0, hudP = -1;
 
 const gate = governor([
-  () => { govLevel = 1; renderer.setPixelRatio(pixelRatio()); resize(true); },
+  () => { govLevel = 1; if (composer) { dropComposer(); makeComposer(); } renderer.setPixelRatio(pixelRatio()); resize(true); }, // rebuilt without multisampling
   () => { govLevel = 2; dropComposer(); renderer.setPixelRatio(pixelRatio()); resize(true); },
 ]);
 
