@@ -256,7 +256,7 @@
     entries.forEach(({ target, isIntersecting }) => {
       if (isIntersecting) {
         if (!target.getAttribute('src')) target.src = target.dataset.src;
-        target.playbackRate = PREVIEW_RATE;
+        target.playbackRate = target._rate;
         target.play().catch(() => {});
       } else if (target.getAttribute('src')) {
         target.pause();
@@ -264,10 +264,11 @@
     });
   }, { rootMargin: '200px 0px' });
 
-  const previewVideo = src => {
+  const previewVideo = (src, rate = PREVIEW_RATE) => {
     const v = el('video', { 'data-src': src, muted: '', loop: '', playsinline: '', preload: 'none' });
     v.muted = true;
-    v.addEventListener('loadedmetadata', () => { v.playbackRate = PREVIEW_RATE; });
+    v._rate = rate;
+    v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
     videoWatcher.observe(v);
     return v;
   };
@@ -411,6 +412,7 @@
     reveal(cards);
 
     const bar = $('#filters');
+    let activeCat = '';
     filters.forEach(f => {
       const key = f.value.replace('.', '');
       const count = f.value === '*' ? items.length : items.filter(i => i.category === key).length;
@@ -420,9 +422,42 @@
       ]);
       b.addEventListener('click', () => {
         $$('button', bar).forEach(x => x.setAttribute('aria-selected', String(x === b)));
-        cards.forEach(c => c.classList.toggle('hidden', f.value !== '*' && c.dataset.cat !== key));
+        activeCat = f.value === '*' ? '' : key;
+        applyFilters();
       });
       bar.append(b);
+    });
+
+    // Search: every word must match somewhere (title, stack, platform, text...), within the chosen category.
+    const plain = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    cards.forEach(c => {
+      const i = c._item;
+      const text = new DOMParser().parseFromString(i.description || '', 'text/html').body.textContent;
+      c._text = ' ' + plain([i.title, i.shortDescription, text, i.stack, i.platform, i.client, i.projectDate,
+        labels[i.category], ...(i.highlights || []), JSON.stringify(i.versions || '')].join(' ')).replace(/[^\p{L}\p{N}+#.]+/gu, ' ');
+    });
+    const search = $('#workSearch');
+    const empty = $('#workEmpty');
+    function applyFilters() {
+      const words = plain(search.value).split(/[^\p{L}\p{N}+#.]+/u).filter(Boolean);
+      let shown = 0;
+      cards.forEach(c => {
+        const ok = (!activeCat || c.dataset.cat === activeCat) && words.every(w => c._text.includes(w.length < 4 ? ` ${w}` : w)); // short words (AI, ERP) match word starts only
+        c.classList.toggle('hidden', !ok);
+        if (ok) shown++;
+      });
+      empty.hidden = shown > 0;
+      empty.textContent = shown ? '' : `No projects match “${search.value.trim()}”${activeCat ? ` in ${labels[activeCat]}` : ''}.`;
+    }
+    search.addEventListener('input', applyFilters);
+    search.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { search.value = ''; applyFilters(); search.blur(); }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || modal.open || e.target.closest('input, textarea')) return;
+      e.preventDefault();
+      search.focus();
+      search.scrollIntoView({ block: 'center' });
     });
   }
 
@@ -456,6 +491,70 @@
     if (!modal.open) modal.showModal();
   }
 
+  function showMedia(item, title) {
+    media.innerHTML = '';
+    media.classList.remove('zoomed');
+    if (item.video) {
+      // A narrated film plays at normal speed with its sound; the silent screen recordings play fast.
+      const rate = item.narrated ? 1 : PREVIEW_RATE;
+      const v = el('video', { src: item.video, controls: '', autoplay: '', loop: '', playsinline: '' });
+      v.muted = !item.narrated;
+      v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
+      media.append(v);
+      if (item.narrated) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      speed.hidden = false;
+      $$('button', speed).forEach(b => b.classList.toggle('on', Number(b.dataset.rate) === rate));
+    } else {
+      media.append(el('img', { src: item.image, alt: title }));
+      speed.hidden = true;
+    }
+  }
+
+  function showMeta(item) {
+    const meta = $('#modalMeta');
+    meta.innerHTML = '';
+    [['Client', item.client], ['Date', item.projectDate], ['Platform', item.platform], ['Stack', item.stack]]
+      .filter(([, v]) => v)
+      .forEach(([k, v]) => meta.append(el('div', {}, [el('dt', { text: k }), el('dd', { text: splitList(v).join(' · ') || v })])));
+  }
+
+  /* A project with several versions (Luna AI): tabs under the story swap the video, the facts and the features. */
+  function showVersions(item) {
+    const box = $('#modalVersions');
+    box.innerHTML = '';
+    box.hidden = !item.versions;
+    if (!item.versions) return;
+    const tabs = el('div', { class: 'filters', role: 'tablist', 'aria-label': 'Versions' });
+    const grid = el('div', { class: 'version-grid' });
+    const pick = (v, swapMedia) => {
+      $$('button', tabs).forEach((b, i) => b.setAttribute('aria-selected', String(item.versions[i] === v)));
+      showMeta({ client: item.client, projectDate: v.date, platform: v.platform, stack: v.stack });
+      if (swapMedia) { showMedia(v, item.title); modal.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); }
+      grid.innerHTML = '';
+      if (v.note) grid.append(el('p', { class: 'version-note mono', text: v.note }));
+      if (v.intro) grid.append(el('p', { class: 'version-intro', text: v.intro }));
+      if (v.journey) {
+        grid.append(el('h3', { class: 'version-head', text: v.journeyTitle }));
+        grid.append(el('ol', { class: 'journey' }, v.journey.map(j => el('li', {}, [
+          el('span', { class: 'mono', text: j.when }), el('h4', { text: j.title }), el('p', { text: j.text })]))));
+      }
+      if (v.how) {
+        grid.append(el('h3', { class: 'version-head', text: 'How she works' }));
+        v.how.forEach(h => grid.append(el('section', { class: 'version-card' }, [el('h4', { text: h.title }), el('p', { text: h.text })])));
+      }
+      grid.append(el('h3', { class: 'version-head', text: 'Everything she can do' }));
+      v.features.forEach(f => grid.append(el('section', { class: 'version-card' }, [
+        el('h4', { text: f.title }), el('ul', {}, f.items.map(t => el('li', { text: t })))])));
+    };
+    item.versions.forEach(v => {
+      const b = el('button', { type: 'button', role: 'tab' }, [document.createTextNode(v.label), el('sup', { text: v.date })]);
+      b.addEventListener('click', () => pick(v, true));
+      tabs.append(b);
+    });
+    box.append(tabs, grid);
+    pick(item.versions[0], false);
+  }
+
   function showProject(index) {
     const n = modalList.length;
     modalIndex = (index + n) % n;
@@ -464,28 +563,12 @@
     $('#modalCount').textContent = `${String(modalIndex + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
     $('#modalPrev').disabled = $('#modalNext').disabled = n < 2;
 
-    media.innerHTML = '';
-    media.classList.remove('zoomed');
-    if (item.video) {
-      const v = el('video', { src: item.video, controls: '', autoplay: '', loop: '', playsinline: '' });
-      v.muted = true;
-      v.addEventListener('loadedmetadata', () => { v.playbackRate = PREVIEW_RATE; });
-      media.append(v);
-      speed.hidden = false;
-      $$('button', speed).forEach(b => b.classList.toggle('on', Number(b.dataset.rate) === PREVIEW_RATE));
-    } else {
-      media.append(el('img', { src: item.image, alt: item.title }));
-      speed.hidden = true;
-    }
+    showMedia(item.versions ? item.versions[0] : item, item.title);
 
     $('#modalCat').textContent = labels[item.category] || '';
     $('#modalTitle').textContent = item.title;
 
-    const meta = $('#modalMeta');
-    meta.innerHTML = '';
-    [['Client', item.client], ['Date', item.projectDate], ['Platform', item.platform], ['Stack', item.stack]]
-      .filter(([, v]) => v)
-      .forEach(([k, v]) => meta.append(el('div', {}, [el('dt', { text: k }), el('dd', { text: splitList(v).join(' · ') || v })])));
+    showMeta(item);
 
     const hl = $('#modalHighlights');
     hl.innerHTML = '';
@@ -493,6 +576,7 @@
 
     // Descriptions are authored HTML in data.json.
     $('#modalDesc').innerHTML = item.description || item.shortDescription || '';
+    showVersions(item);
 
     const box = $('#modalLinks');
     box.innerHTML = '';

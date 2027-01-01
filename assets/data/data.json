@@ -390,6 +390,274 @@
     ],
     "items": [
       {
+        "category": "filter-project",
+        "video": "assets/video/portfolio/luna_pro.mp4",
+        "title": "Luna AI",
+        "shortDescription": "My own F.R.I.D.A.Y., built twice. V1 talked and saw through the camera. V2 is a living 3D being that runs a whole PC by voice and bare hands. Both stopped when OpenAI shipped the same idea.",
+        "description": "I wanted the assistant from the movies: someone you talk to, who sees what you see and gets things done. So I built her. Twice.<br><br><b>V1</b> was a voice assistant that could look through your camera and answer about the world around you. While I was working on it, ChatGPT's voice mode got the camera too, and I stopped.<br><br><b>V2, Luna Pro</b>, started from zero in May 2026 with a bigger goal: a real F.R.I.D.A.Y. for the whole computer. On 14 December 2026 OpenAI released Skydive, which runs your computer by voice inside ChatGPT. The same core idea, again. So V2 is paused.<br><br>The code is private for now, and I plan to make it public. There may be a V3 one day, built on what tools like Skydive make possible.",
+        "galleryGroup": "portfolio-gallery-project",
+        "stack": "Python | FastAPI | Three.js | Kotlin | Jetpack Compose | MediaPipe | Gemini | React",
+        "platform": "Linux | Android | Web | Terminal",
+        "client": "Personal Project",
+        "projectDate": "2024 – 2026 · Paused",
+        "projectURL": "#",
+        "projectURLText": "Personal project",
+        "featured": true,
+        "highlights": [
+          "V2: a 3D being you talk to and move with your bare hands",
+          "140 tools on the PC, plan first, your approval before anything risky",
+          "Free and local AI, with a native Android app"
+        ],
+        "versions": [
+          {
+            "label": "V2 · Luna Pro",
+            "date": "May 2026 – Nov 2026",
+            "video": "assets/video/portfolio/luna_pro.mp4",
+            "narrated": true,
+            "platform": "Linux | Android | Terminal",
+            "stack": "Python | FastAPI | WebSocket | SQLite | Three.js | Kotlin | Jetpack Compose | OpenGL ES | MediaPipe | OpenCV | ONNX Runtime | Ollama | Whisper | Vosk | MCP",
+            "features": [
+              {
+                "title": "One living 3D scene",
+                "items": [
+                  "A being made of 6,000 particles in a crystal shell, not a chat window",
+                  "She changes shape with what she is doing: moon, atom, helix, galaxy, sound wave, vortex, or the icon of the tool in use",
+                  "Her words form out of her own particles while she speaks",
+                  "The Hive: a honeycomb around her where every AI model and service lights up as it works",
+                  "Holographic cards for every step, tool, answer and question; grab, move, throw or keep them",
+                  "A cinematic boot, a reconnect show and a Homecoming protocol: clap twice when you walk in and she welcomes you with your song",
+                  "Spreads over every monitor: she stays in the middle, her thoughts, browser and work move to the side screens"
+                ]
+              },
+              {
+                "title": "Talk to her",
+                "items": [
+                  "Offline “Hey Luna” wake word, in English and Arabic",
+                  "Knows when you have finished talking, stays open for your reply, and stops when you interrupt",
+                  "Natural online voices or fully local ones; online, hybrid or offline",
+                  "English and Arabic throughout, plus 14 more spoken languages",
+                  "Voiceprint: she knows it is really you",
+                  "Moods that change her colour, pace and tone, and a personality dial from calm to playful",
+                  "Debate mode: two of her voices argue a topic, then she gives the verdict"
+                ]
+              },
+              {
+                "title": "Bare hands, no mouse",
+                "items": [
+                  "Point, pinch, grab, throw, rotate and zoom everything through a webcam",
+                  "The Control Ring: hold a hand sign and every setting appears around her",
+                  "Magnetic snapping so small targets are easy to hit",
+                  "Only the owner's hands count, even with other people in view",
+                  "Your phone can be the pointer too: aim it at the screen like a wand"
+                ]
+              },
+              {
+                "title": "She sees",
+                "items": [
+                  "Face recognition on the PC itself, enrolled with a guided 7-step scan",
+                  "Looks at the screen or through the camera and answers about what is there",
+                  "Presence, desk guard, expression mirroring",
+                  "Gentle nudges for posture, phone in hand and staring at the same screen",
+                  "Home security cameras over the local network: live view, pan and tilt, person alerts, clips that start before the alert",
+                  "Baby monitor and a 3D house map that lights the room where something happens"
+                ]
+              },
+              {
+                "title": "She does the work",
+                "items": [
+                  "140 tools: apps, windows, typing, files, shell, media, settings, web research",
+                  "Plan first: numbered steps, one GO, and she checks the screen after each one",
+                  "“Hand me back the screen” or just touch the mouse, and it is yours again",
+                  "Show her a task once and she can replay it",
+                  "Presses buttons by name in native apps, no screenshots needed",
+                  "Her own live browser inside the scene, and website teardowns that explain how a page is built",
+                  "Background jobs, sub-agents and standing orders such as “only if it's urgent”"
+                ]
+              },
+              {
+                "title": "Memory and daily life",
+                "items": [
+                  "Long-term memory you can see, edit and delete; she learns from the day overnight",
+                  "Calendar, one-off reminders, timers, focus sessions, daily briefing",
+                  "Time ring: turn a dial back to see any moment of your day",
+                  "Writes drafts in your own style and never sends by herself",
+                  "Writes new skills for herself, and asks before keeping them",
+                  "Widgets and five games she plays against you"
+                ]
+              },
+              {
+                "title": "A coding agent too",
+                "items": [
+                  "Runs in the terminal in any project folder",
+                  "Searches, edits, tests and uses git, with a diff to approve and undo for every turn",
+                  "Plan mode, language server checks, parallel helpers",
+                  "Uses MCP tools, and serves her own tools to other agents over MCP"
+                ]
+              },
+              {
+                "title": "Free and local AI",
+                "items": [
+                  "Around a dozen free and local providers, switching by themselves when one is busy",
+                  "Each sense can be online, hybrid or fully offline on its own",
+                  "Runs offline on a laptop with no NVIDIA card",
+                  "Says honestly why something failed and offers a way out"
+                ]
+              },
+              {
+                "title": "Safety and privacy",
+                "items": [
+                  "Risky actions wait for a yes; dangerous commands never run",
+                  "The model cannot switch its own safety checks off",
+                  "Private mode on by default: only a local model sees screens and cameras",
+                  "Phones pair with a one-time QR code and can all be signed out at once"
+                ]
+              },
+              {
+                "title": "The Android app",
+                "items": [
+                  "Native Kotlin and Jetpack Compose, with the same particle scene in OpenGL ES",
+                  "Voice calls with her, and a wake-up call that rings over the lock screen",
+                  "Alerts with photos, approvals, agenda, time ring and timers",
+                  "Remote control of the PC, at home or anywhere over Tailscale",
+                  "Updates itself from the PC"
+                ]
+              },
+              {
+                "title": "Engineering",
+                "items": [
+                  "One Python server holds the whole brain; screens, phone and terminal only mirror it",
+                  "About 90,000 lines of Python, Kotlin and JavaScript",
+                  "1,600+ automated tests and 187 written design decisions",
+                  "Supervised: restarts itself within seconds after a crash or a freeze"
+                ]
+              }
+            ],
+            "intro": "Luna Pro is not a chatbot with a nice skin. She is one assistant who lives on the PC: she hears, sees, remembers, speaks, works and asks before anything risky, and everything she does is visible in one 3D scene. Nothing was carried over from V1. The goal was F.R.I.D.A.Y. on an ordinary laptop, free to run, with nothing to subscribe to.",
+            "journeyTitle": "The journey: from a voice loop to a living being",
+            "journey": [
+              {
+                "when": "May 2026",
+                "title": "Starting again from zero",
+                "text": "V1 could talk and see, but it lived in a browser tab and could not touch the computer. I wanted the opposite: an assistant that owns the whole desktop. I set the rule that shaped everything after it: every part must be free, and it must run on my own laptop, which has no NVIDIA card."
+              },
+              {
+                "when": "Foundation",
+                "title": "A brain, a voice and hands on the keyboard",
+                "text": "The core came first: an agent loop that picks tools, a chain of free AI models that replace each other when one is busy, a safety gate for risky actions, an offline “Hey Luna” and a first 3D orb. Then came control of a modern Linux desktop, where the usual automation tools do not work, so I wrote my own desktop extension."
+              },
+              {
+                "when": "October 2026",
+                "title": "Eyes, memory and a phone",
+                "text": "She learned to look at the screen and through the camera, recognise faces, remember facts, brief me in the morning and speak Arabic. The first phone app was only a web page in a shell. Speed became a feature: she starts talking while she is still thinking."
+              },
+              {
+                "when": "Mid October",
+                "title": "She becomes a coding agent",
+                "text": "I gave her a terminal mode that reads, edits and tests code, with diffs, undo, plan mode, sub-agents and background jobs. Working with her every day exposed every weak spot, so most of this stage went into retries, recovery and honest error messages."
+              },
+              {
+                "when": "Late October",
+                "title": "One brain, many screens",
+                "text": "Each window used to think for itself, and they disagreed. I moved every sense and decision into one server, so monitors, phone and terminal only show it. Then I threw away the phone web page and rewrote it as a native Kotlin app with real voice calls. The Homecoming clap also arrived here."
+              },
+              {
+                "when": "The dead end",
+                "title": "The human body I deleted",
+                "text": "I spent days trying to give her a realistic 3D body, with dozens of models, clothes and a walking animation. It looked impressive and felt wrong. She was more alive as light than as a mannequin, so I dropped all of it."
+              },
+              {
+                "when": "November 2026",
+                "title": "One living scene, moved by hand",
+                "text": "The flat dashboard went too. Everything became one 3D scene around a being made of particles, controlled with bare hands through a webcam. Making that reliable was the hardest part: hands at odd angles, other people in the room, several monitors. I built a lab that scores real hand sessions and a robot pair of hands that tests every button."
+              },
+              {
+                "when": "The last weeks",
+                "title": "A member of the household",
+                "text": "Security cameras, a baby monitor, a 3D house map, her own browser, a voiceprint, sharper hearing, drafts in my own style, and a plan-first way of driving the PC that hands the mouse back the moment I touch it."
+              },
+              {
+                "when": "14 December 2026",
+                "title": "Skydive",
+                "text": "OpenAI released the same core idea to everyone. I recorded this demo, wrote everything down, and paused the project."
+              }
+            ],
+            "how": [
+              {
+                "title": "1 · She hears",
+                "text": "The wake word runs offline. A small model decides when you have really finished your sentence, then speech becomes text online or on the PC."
+              },
+              {
+                "title": "2 · She decides",
+                "text": "Simple commands skip the AI and run at once. Everything else goes to the best free model available, with only the tools that fit the request."
+              },
+              {
+                "title": "3 · She asks",
+                "text": "Anything risky shows a card and waits for your yes, from the PC, by hand or on the phone. The worst commands are blocked outright."
+              },
+              {
+                "title": "4 · She acts and checks",
+                "text": "She runs the tools, looks at the result and tries another way when something fails."
+              },
+              {
+                "title": "5 · She answers",
+                "text": "She speaks while the text is still arriving, in a voice that fits her mood, and her particles move with the sound."
+              },
+              {
+                "title": "6 · She remembers",
+                "text": "Facts go to a local database on the PC. You can read, change or delete all of it."
+              }
+            ]
+          },
+          {
+            "label": "V1 · L.U.N.A",
+            "date": "2024 – 2025",
+            "note": "Learning, Understanding Neural Assistant",
+            "video": "assets/video/portfolio/luna_v1.mp4",
+            "platform": "Web",
+            "stack": "Python | Flask | Socket.IO | React | Google Gemini | ElevenLabs | gTTS | Web Speech API | Google Maps",
+            "features": [
+              {
+                "title": "Conversation",
+                "items": [
+                  "Talk or type; answers stream in word by word and are spoken at the same time",
+                  "Live speech recognition in the browser",
+                  "ElevenLabs streaming voice, with a free Google voice as fallback and a monthly character counter",
+                  "Her own character: a joking personality and a British accent, who wants a body and to see the world"
+                ]
+              },
+              {
+                "title": "She sees",
+                "items": [
+                  "Live webcam: frames go to Gemini with your question, so she answers about what is in front of you",
+                  "Camera preview in the page, on and off at any time"
+                ]
+              },
+              {
+                "title": "Widgets that open by themselves",
+                "items": [
+                  "Weather for any place",
+                  "Routes and travel time on a map",
+                  "Web search that opens the results, reads the pages and shows sources",
+                  "Code shown with its language and output",
+                  "YouTube player"
+                ]
+              },
+              {
+                "title": "How it was built",
+                "items": [
+                  "Gemini with function calling for weather, travel and search",
+                  "Flask and Socket.IO with an asyncio engine per visitor",
+                  "A second engine on the Gemini Live API",
+                  "React interface with an animated visualizer for idle, listening and speaking"
+                ]
+              }
+            ],
+            "intro": "The first Luna proved the feeling: a voice in the room that can see what you are holding up to the camera. She ran in the browser, and everything she found appeared as a widget next to the conversation.",
+            "narrated": true
+          }
+        ]
+      },
+      {
         "category": "filter-app",
         "image": "assets/img/portfolio/jordan_prayer_times.png",
         "title": "Jordan Prayer Times",
@@ -572,25 +840,6 @@
           "Mail, photos, drive, messages and recordings in one suite",
           "One search across every module, over a shared contacts graph",
           "Full admin back office with bulk import and uploads"
-        ]
-      },
-      {
-        "category": "filter-project",
-        "video": "assets/video/portfolio/luna.webm",
-        "title": "L.U.N.A - Learning, Understanding Neural Assistant",
-        "shortDescription": "A sophisticated AI assistant platform combining real-time conversation, multimodal interaction, and intelligent widgets for an enhanced user experience",
-        "description": "L.U.N.A is a cutting-edge AI assistant application that seamlessly integrates multiple technologies for natural interaction. Key features include <b style='color: #007bff;'>real-time voice communication</b> with speech-to-text and text-to-speech capabilities, <b style='color: #28a745;'>live webcam integration</b> for visual context processing, and <b style='color: #ff6347;'>intelligent widgets</b> providing weather updates, maps/directions, code execution, and web search results. The application leverages <b style='color: #ffc107;'>Google's Gemini AI</b> for advanced conversation capabilities and <b style='color: #17a2b8;'>WebSocket technology</b> for smooth real-time communication. Notable features include <b style='color: #6f42c1;'>ElevenLabs voice synthesis</b> for natural speech output, <b style='color: #dc3545;'>interactive visualization</b> showing the AI's status, and <b style='color: #fd7e14;'>multiple widget integrations</b> including weather services, Google Maps, and web search functionality. Built with a modern tech stack and emphasis on real-time performance, this project showcases advanced integration of AI services with a responsive web interface.",
-        "galleryGroup": "portfolio-gallery-project",
-        "stack": "Python | React | Flask | WebSocket | Google Gemini AI | ElevenLabs TTS | Web Speech API",
-        "platform": "Web",
-        "client": "Personal Project",
-        "projectDate": "2025",
-        "projectURL": "https://mbanifawaz.github.io/",
-        "projectURLText": "Me :)",
-        "highlights": [
-          "Real-time voice conversation over WebSocket",
-          "Gemini AI with ElevenLabs speech and live webcam context",
-          "Widgets for weather, maps, code execution and web search"
         ]
       },
       {

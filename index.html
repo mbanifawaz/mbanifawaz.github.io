@@ -163,7 +163,7 @@
         <article class="tile glass spot">
           <div class="tile-icon"><i class="bi bi-cpu"></i></div>
           <h3>AI that talks and sees</h3>
-          <p>L.U.N.A: a real-time voice assistant on Gemini, ElevenLabs and WebSockets, with live webcam context.</p>
+          <p>Luna AI: my own F.R.I.D.A.Y., built twice. V1 talks and sees through the webcam; V2 runs a whole PC by voice and bare hands.</p>
         </article>
         <article class="tile glass spot">
           <div class="tile-icon"><i class="bi bi-cloud-check"></i></div>
@@ -190,9 +190,15 @@
 
       <div class="work-bar">
         <h3>All projects</h3>
+        <label class="work-search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" id="workSearch" placeholder="Search projects, e.g. Kotlin, AI, ERP" aria-label="Search projects" autocomplete="off" spellcheck="false">
+          <kbd aria-hidden="true">/</kbd>
+        </label>
         <div class="filters" id="filters" role="tablist" aria-label="Filter projects"></div>
       </div>
       <div class="work-grid" id="workGrid"></div>
+      <p class="work-empty" id="workEmpty" role="status" aria-live="polite" hidden></p>
     </section>
 
     <!-- Services -->
@@ -381,6 +387,7 @@
       <dl class="modal-meta" id="modalMeta"></dl>
       <ul class="checks" id="modalHighlights"></ul>
       <div class="modal-desc" id="modalDesc"></div>
+      <div class="modal-versions" id="modalVersions" hidden></div>
       <div class="modal-links" id="modalLinks"></div>
     </div>
   </dialog>
