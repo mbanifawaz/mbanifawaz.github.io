@@ -102,6 +102,8 @@ body:has(.ui.show) .sub:not(.top) { bottom: max(calc(var(--bar) + 4svh), calc(11
 .credits li { margin: 5px 0; font-size: clamp(13px, 1.05vw, 15px); line-height: 1.5; color: rgba(255, 255, 255, .55); }
 .credits .c-open { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 4px; }
 .credits .c-open:hover { text-decoration-color: var(--a2); }
+.credits a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 4px; }
+.credits a:hover { text-decoration-color: var(--a2); }
 .credits .c-desc { display: block; max-width: 720px; margin: 4px auto 14px; font-size: clamp(13px, 1.05vw, 15px); line-height: 1.5; color: rgba(255, 255, 255, .55); white-space: pre-line; }
 .credits .c-hint { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: rgba(255, 255, 255, .4); margin: -8px 0 18px; }
 .credits .c-edu { margin: 0 auto 10px; }

@@ -430,6 +430,7 @@ function buildFilm() {
       <h4>With thanks to</h4>${ctx.testimonials.map(t => `<p>${esc(t.name)}<small>${esc(t.title)}</small></p>`).join('')}
       <h4>Tools</h4><p class="c-tools">${[...ctx.skills].sort((a, b) => b.level - a.level).map(s => `<span>${esc(s.name)} <b>${esc(s.level)}</b></span>`).join(' · ')}</p>
       <h4>Find me</h4><p class="c-find">${findMe.map(esc).join(' · ')}</p><p class="c-find">${ctx.links.map(l => esc(LINK_NAMES[String(l.name).toLowerCase()] || l.name)).join(' · ')} ${ctx.cv ? ` · Full CV at ${esc(String(ctx.cv).replace(/^https?:\/\//, ''))}` : ''}</p>
+      <h4>Music</h4><p>Fearless pt.II<small>Lost Sky, feat. Chris Linton</small></p><p class="c-find">Music provided by NoCopyrightSounds · <a href="https://ncs.io/fearless2" target="_blank" rel="noopener">ncs.io/fearless2</a></p>
       <h4>Made with</h4><p>GSAP · plain HTML, CSS and JavaScript</p>
       <p style="margin-top:80px" class="serif"><em>Filmed in ${esc(pf.city || pf.location || 'one take')}</em></p></div>`;
     // The roll is timed block by block: names pass at the base pace (a screen every 10 s), and blocks with
