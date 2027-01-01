@@ -1115,6 +1115,7 @@ layout();
 const NARROW = matchMedia('(max-width: 820px), (max-height: 520px) and (orientation: landscape)');
 const fadePanels = $$('main .district:not(#hero) .panel');
 const missionCard = $('#mission');
+const footEl = $('.foot');
 let fadeQueued = false;
 function fadeStep() {
   fadeQueued = false;
@@ -1136,6 +1137,8 @@ function fadeStep() {
     el.style.pointerEvents = a < .15 ? 'none' : '';
     if (a > .3 && hits(r)) overMap = true;
   }
+  const foot = footEl?.getBoundingClientRect(); // the footer links sit in the map's corner at the very end
+  if (foot && hits(foot)) overMap = true;
   // any width: wide panels reach under the corner map between ~820 and ~1300 px too
   mapEl.classList.toggle('tuck', overMap);
 }
