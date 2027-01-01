@@ -137,7 +137,7 @@
     const tick = () => {
       role %= ROLES.length; // the list can change when data.json arrives
       const text = ROLES[role];
-      chars += deleting ? -1 : 1;
+      chars = Math.min(chars, text.length) + (deleting ? -1 : 1); // a new (shorter) role list can arrive mid-word
       typer.textContent = text.slice(0, chars);
       let delay = deleting ? 35 : 65;
       if (!deleting && chars === text.length) { deleting = true; delay = 1800; }
@@ -151,9 +151,13 @@
   // Runs `draw` every frame only while the canvas is on screen.
   function animateWhileVisible(canvas, setup, draw) {
     const ctx = canvas.getContext('2d');
-    let visible = false, frame = 0;
+    let visible = false, frame = 0, size = '';
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // a phone's URL bar showing or hiding fires resize without changing the canvas: keep the scene as it is
+      const now = `${canvas.clientWidth}x${canvas.clientHeight}x${dpr}`;
+      if (now === size) return;
+      size = now;
       canvas.width = canvas.clientWidth * dpr;
       canvas.height = canvas.clientHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -284,6 +288,8 @@
   }, { rootMargin: '200px 0px' });
   const pausePreviews = () => nearVideos.forEach(v => v.pause());
   const resumePreviews = () => { if (!reduceMotion) nearVideos.forEach(playPreview); };
+  // back/forward cache: the browser paused the previews when it stored the page, and the observer won't fire again
+  addEventListener('pageshow', e => { if (e.persisted && !previewsPaused()) resumePreviews(); });
 
   const previewVideo = (src, rate = PREVIEW_RATE) => {
     const v = el('video', { 'data-src': src, muted: '', loop: '', playsinline: '', preload: reduceMotion ? 'metadata' : 'none', 'aria-hidden': 'true' });
@@ -319,17 +325,20 @@
     if (Number(config.maintenance_mode) === 1) {
       document.body.innerHTML = '';
       document.body.style.overflow = 'hidden';
-      document.body.append(el('iframe', {
-        src: ROOT + 'coming-soon/',
-        title: 'Coming soon',
-        style: 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999'
-      }));
+      // a simple notice (there is no separate coming-soon page)
+      document.body.append(el('main', { style: 'position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#05060a;color:#e9ebf2;font:500 18px/1.5 system-ui,sans-serif' }, [
+        el('div', {}, [
+          el('h1', { text: 'Back soon', style: 'font-size:clamp(32px,6vw,56px);margin:0 0 12px' }),
+          el('p', { text: 'The site is being updated. Meanwhile, the other versions are still open.', style: 'margin:0 0 20px;color:#a1a8ba' }),
+          el('a', { href: ROOT, text: 'Choose another mode', style: 'color:#22d3ee' })
+        ])
+      ]));
       return;
     }
 
     const cv = safeUrl(config.cv_url) || DEFAULT_CV;
     $$('[data-cv]').forEach(a => { a.href = cv; });
-    if (shared) applyProfile(shared.buildProfile(data), data);
+    if (shared) { CATS = shared.CATS || {}; applyProfile(shared.buildProfile(data), data); }
 
     // every list is optional: a partial data.json leaves a section empty instead of stopping the page
     const list = v => (Array.isArray(v) ? v.filter(Boolean) : []);
@@ -338,7 +347,7 @@
     const experience = list(resume.experience);
 
     renderSocials(list(data.links));
-    renderLogos(experience, portfolio.items);
+    renderLogos(experience, portfolio.items, data.profile?.name);
     renderWork(portfolio);
     if (resume.summary?.description) $('#summary').textContent = resume.summary.description;
     renderTimeline(experience);
@@ -353,9 +362,10 @@
 
     reveal($$('.section-head, .counter, .tile, .services article, .job, .side-card, .contact, .work-bar'));
     const skills = $('#skillsList');
+    // fill the bars once the list's top is well on screen (a ratio threshold fails when the list is taller than 5 screens)
     new IntersectionObserver(([entry], obs) => {
       if (entry.isIntersecting) { skills.classList.add('in'); obs.disconnect(); }
-    }, { threshold: 0.2 }).observe(skills);
+    }, { rootMargin: '0px 0px -20% 0px' }).observe(skills);
 
     preloaderReady.then(hidePreloader);
 
@@ -380,7 +390,7 @@
     if (pill) {
       const t = [...pill.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
       if (t) t.textContent = ` ${p.availability} `;
-      if (!p.availability) pill.style.display = 'none';
+      if (!p.availability || p.available === false) pill.style.display = 'none';
     }
     const h = p.headline, h1 = $('#headline');
     if (h1 && h.text) {
@@ -471,7 +481,7 @@
     const fb = $('#footerBrand');
     if (fb) fb.replaceChildren('© ', el('span', { id: 'year', text: new Date().getFullYear() }), ` ${p.brand}`);
     text('#footerLine', `${p.name}, ${p.titleLong}`);
-    const call = $('#dockCall'); if (call) { if (tel) call.href = tel; else call.style.display = 'none'; }
+    const call = $('#dockCall'); if (call) { if (tel) call.href = tel; else { call.style.display = 'none'; $('#dockMore')?.style.setProperty('display', 'none'); } }
     const wa = $('#dockWa'); if (wa) { if (safeUrl(p.whatsapp)) wa.href = safeUrl(p.whatsapp); else wa.style.display = 'none'; }
   }
 
@@ -487,9 +497,10 @@
     }));
   }
 
-  function renderLogos(experience, items) {
+  function renderLogos(experience, items, owner) {
     const clean = s => String(s || '').split(' - ')[0].trim();
-    const skip = /munes|personal/i;
+    const first = String(owner || 'Munes').trim().split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const skip = new RegExp(`${first}|personal`, 'i'); // the owner's own projects aren't a client
     const names = [...new Set([
       ...experience.map(e => clean(e.company)),
       ...items.map(i => clean(i.client))
@@ -505,6 +516,8 @@
   let modalList = [];
   let modalIndex = 0;
   let labels = {};
+  let CATS = {}; // singular category names from shared/data.js ("App"); labels above are the filter plurals ("Apps")
+  const catName = k => CATS[k] || labels[k] || '';
 
   function renderWork({ filters, items }) {
     labels = Object.fromEntries(filters.map(f => [String(f.value).replace('.', ''), f.label]));
@@ -523,7 +536,7 @@
         el('div', { class: 'case-body' }, [
           el('div', { class: 'case-tag' }, [
             el('b', { text: String(i + 1).padStart(2, '0') }),
-            el('span', { text: labels[item.category] || 'Project' }),
+            el('span', { text: catName(item.category) || 'Project' }),
             item.client ? el('span', { text: '·' }) : null,
             item.client ? el('span', { text: item.client }) : null
           ]),
@@ -546,7 +559,7 @@
       const vid = item.video ? previewVideo(item.video) : null;
       const media = el('div', { class: 'card-media' }, [
         vid || (item.image ? el('img', { src: item.image, alt: '', loading: 'lazy' }) : null),
-        el('span', { class: 'badge', text: labels[item.category] || 'Work' }),
+        el('span', { class: 'badge', text: catName(item.category) || 'Work' }),
         item.video ? el('span', { class: 'play-icon', 'aria-hidden': 'true' }, el('i', { class: 'bi bi-play-fill' })) : null
       ]);
       const card = el('button', { type: 'button', class: 'card glass spot', 'data-cat': item.category }, [
@@ -640,7 +653,7 @@
   $('#modalPrev').addEventListener('click', () => showProject(modalIndex - 1));
   $('#modalNext').addEventListener('click', () => showProject(modalIndex + 1));
   modal.addEventListener('keydown', e => {
-    if (e.target.closest('video, .vp')) return; // the player has its own arrow keys (seek)
+    if (e.target.closest('video, .vp') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // the player has its own arrow keys (seek); Alt+← is the browser's Back
     if (e.key === 'ArrowLeft') showProject(modalIndex - 1);
     if (e.key === 'ArrowRight') showProject(modalIndex + 1);
   });
@@ -733,7 +746,7 @@
 
     showMedia(item.versions?.length ? item.versions[0] : item, item.title);
 
-    $('#modalCat').textContent = labels[item.category] || '';
+    $('#modalCat').textContent = catName(item.category);
     $('#modalTitle').textContent = item.title;
 
     showMeta(item);
@@ -834,16 +847,21 @@
       return { fig, bq };
     });
 
-    // "Read more" only where the text is actually cut off
-    requestAnimationFrame(() => figs.forEach(({ fig, bq }) => {
-      if (bq.scrollHeight <= bq.clientHeight + 4) return;
-      const more = el('button', { class: 'more', type: 'button', text: 'Read more' });
+    // "Read more" only where the text is actually cut off. Measured again whenever the carousel changes width
+    // (rotating a phone, the web font arriving), so a quote that becomes clamped later still gets its button.
+    figs.forEach(f => {
+      const more = f.more = el('button', { class: 'more', type: 'button', text: 'Read more', 'aria-expanded': 'false', hidden: '' });
       more.addEventListener('click', () => {
-        const open = fig.classList.toggle('open');
+        const open = f.fig.classList.toggle('open');
         more.textContent = open ? 'Read less' : 'Read more';
+        more.setAttribute('aria-expanded', String(open));
       });
-      bq.after(more);
-    }));
+      f.bq.after(more);
+    });
+    const fitMore = () => figs.forEach(({ fig, bq, more }) => {
+      if (!fig.classList.contains('open')) more.hidden = bq.scrollHeight <= bq.clientHeight + 4;
+    });
+    document.fonts?.ready.then(fitMore);
 
     const cardWidth = () => (figs[0] ? figs[0].fig.getBoundingClientRect().width + 16 : 1);
     const current = () => Math.round(track.scrollLeft / cardWidth());
@@ -856,7 +874,7 @@
     };
     const syncDots = () => $$('button', dots).forEach((d, i) => d.setAttribute('aria-pressed', String(i === current())));
     // one dot per scroll position: with 3 quotes on screen, 6 quotes have 4 positions, not 6
-    const fitDots = () => { const last = maxIndex(); $$('button', dots).forEach((d, i) => { d.hidden = i > last; }); dots.hidden = last === 0; syncDots(); };
+    const fitDots = () => { fitMore(); const last = maxIndex(); $$('button', dots).forEach((d, i) => { d.hidden = i > last; }); dots.hidden = last === 0; syncDots(); };
     if ('ResizeObserver' in window) new ResizeObserver(fitDots).observe(track); else requestAnimationFrame(fitDots);
     track.addEventListener('scroll', () => requestAnimationFrame(syncDots), { passive: true });
     dots.addEventListener('click', e => {
@@ -868,12 +886,16 @@
 
     // Autoplay, paused while the reader is hovering, focused or reading a full quote
     // and while the carousel is off screen (nobody is watching it move)
-    let paused = false, onScreen = false;
+    // On touch screens pointerleave fires right after every tap or swipe, so a touch also holds the carousel for a while.
+    let paused = false, onScreen = false, touchedAt = -1e9;
     ['pointerenter', 'focusin'].forEach(ev => track.addEventListener(ev, () => { paused = true; }));
-    ['pointerleave', 'focusout'].forEach(ev => track.addEventListener(ev, () => { paused = false; }));
+    // the pointer leaving while a quote's button still has focus (or focus leaving while hovered) keeps it paused
+    track.addEventListener('pointerleave', () => { paused = track.contains(document.activeElement); });
+    track.addEventListener('focusout', e => { paused = track.contains(e.relatedTarget) || track.matches(':hover'); });
+    track.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') touchedAt = performance.now(); }, { passive: true });
     new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(track);
     if (!reduceMotion) setInterval(() => {
-      if (!paused && onScreen && !document.hidden && !track.querySelector('.quote.open')) goTo(current() + 1);
+      if (!paused && onScreen && !document.hidden && performance.now() - touchedAt > 12000 && !track.querySelector('.quote.open')) goTo(current() + 1);
     }, 5000);
   }
 
@@ -893,6 +915,14 @@
     loopSteps.forEach(f => f.classList.add('on'));
   }
 
+  /* ---------- Print ---------- */
+  // Nothing scrolls into view on paper: show every revealed block, final counter values and full skill bars.
+  addEventListener('beforeprint', () => {
+    $$('.reveal').forEach(n => { n.classList.add('in'); revealer.unobserve(n); });
+    $$('[data-count]').forEach(c => { counterWatcher.unobserve(c); c.textContent = Number(c.dataset.count) || 0; });
+    $('#skillsList')?.classList.add('in');
+  });
+
   /* ---------- Dock "more" toggle (phones only) ---------- */
   const dock = $('#dock');
   const dockMore = $('#dockMore');
@@ -911,6 +941,8 @@
     // whitespace alone passes `required`: treat it as empty
     $$('input, textarea', form).forEach(f => f.setCustomValidity(f.required && f.value && !f.value.trim() ? 'Please fill in this field.' : ''));
     if (!form.checkValidity()) { form.reportValidity(); return; }
+    // spam trap: a bot filled the hidden field, so pretend it worked and send nothing
+    if ($('#hp-field')?.value) { status.className = 'form-status ok'; status.textContent = 'Message sent. I will get back to you soon.'; form.reset(); return; }
     if (!window.emailjs) {
       status.className = 'form-status err';
       status.textContent = 'The form is unavailable right now. Please email or WhatsApp me instead.';
@@ -921,12 +953,17 @@
     status.className = 'form-status';
     status.textContent = 'Sending…';
 
-    emailjs.send('service_w8ondbc', 'template_pl80m3p', {
-      name: $('#name-field').value.trim(),
-      email: $('#email-field').value.trim(),
-      subject: $('#subject-field').value.trim(),
-      message: $('#message-field').value.trim()
-    }).then(() => {
+    let timer;
+    Promise.race([
+      emailjs.send('service_w8ondbc', 'template_pl80m3p', {
+        name: $('#name-field').value.trim(),
+        email: $('#email-field').value.trim(),
+        subject: $('#subject-field').value.trim(),
+        message: $('#message-field').value.trim()
+      }),
+      // a request that never answers (captive Wi-Fi, stalled network) must not leave the button disabled for good
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('EmailJS timed out')), 20000); })
+    ]).then(() => {
       status.className = 'form-status ok';
       status.textContent = 'Message sent. I will get back to you soon.';
       form.reset();
@@ -935,6 +972,6 @@
       console.error('EmailJS error', err);
       status.className = 'form-status err';
       status.textContent = "Couldn't send right now. Please email or WhatsApp me directly.";
-    }).finally(() => { btn.disabled = false; });
+    }).finally(() => { clearTimeout(timer); btn.disabled = false; });
   });
 })();

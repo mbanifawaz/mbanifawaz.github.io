@@ -239,10 +239,12 @@ renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x05060a, .045);
 // The environment map lives only on the GPU (a PMREM render target), so a lost-and-restored context needs a new one.
+let envRT = null;
 function makeEnv() {
-  scene.environment?.dispose();
+  envRT?.dispose(); // the whole render target (texture.dispose() alone leaves its framebuffer behind)
   const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, .04).texture;
+  envRT = pmrem.fromScene(room, .04);
+  scene.environment = envRT.texture;
   room.dispose?.(); pmrem.dispose();
 }
 makeEnv();
@@ -318,6 +320,7 @@ function buildLetters() {
     for (let py = 0; py < H; py += step) for (let px = 0; px < W; px += step) if (d[(py * W + px) * 4 + 3] > 140) pts.push([px, py]);
     if (pts.length >= N) break;
   }
+  step = Math.max(step, 2); // no break: the loop ends at 1, but the points were sampled every 2px
   const span = mobile ? 6.2 : 9, f = span / W;
   letterS = step * f * .86;
   for (let i = 0; i < N; i++) {
@@ -429,6 +432,7 @@ placeCards();
 // The front card plays its project's film: one shared <video> and VideoTexture, swapped to whichever
 // featured project is in front (posters for the rest). Paused whenever the carousel isn't on screen.
 vidEl = document.createElement('video');
+vidEl.crossOrigin = 'anonymous'; // a film on another host would otherwise taint the WebGL upload
 vidEl.muted = vidEl.defaultMuted = true; vidEl.loop = true; vidEl.playsInline = true; vidEl.preload = 'none';
 vidEl.setAttribute('muted', ''); vidEl.setAttribute('playsinline', '');
 const vidTex = new THREE.VideoTexture(vidEl); vidTex.colorSpace = THREE.SRGBColorSpace;
@@ -448,7 +452,8 @@ function syncVideo(on, now) {
   if (live) {
     if (vidEl.paused && !vidAsk && now > vidRetryAt) { // play() resolves only once the film starts: don't ask again every frame
       vidAsk = true;
-      vidEl.play().catch(() => { vidRetryAt = performance.now() + 4000; }).finally(() => { vidAsk = false; });
+      // AbortError: the src was swapped, ask again at once
+      vidEl.play().catch(err => { if (err?.name !== 'AbortError') vidRetryAt = performance.now() + 4000; }).finally(() => { vidAsk = false; });
     }
   }
   else if (!vidEl.paused) vidEl.pause();
@@ -480,8 +485,11 @@ function dropComposer() {
 // a height-only change under 150px is ignored anyway, so scrolling never re-allocates the buffers.
 function resize(force = false) {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-  if (!force && w === vw && (h === vh || (touch && Math.abs(h - vh) < 150))) return;
+  // browser zoom or a move to a screen with another density changes devicePixelRatio: re-allocate at the new one
+  const pr = pixelRatio(), prNew = pr !== renderer.getPixelRatio();
+  if (!force && !prNew && w === vw && (h === vh || (touch && Math.abs(h - vh) < 150))) return;
   vw = w; vh = h;
+  if (prNew) renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -491,6 +499,8 @@ function resize(force = false) {
 resize(true);
 makeComposer();
 addEventListener('resize', () => resize());
+// dragging the window to another monitor changes the density without a resize event
+(function watchDpr() { matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { resize(); watchDpr(); }, { once: true }); })();
 mq.addEventListener('change', e => {
   mobile = e.matches;
   N = mobile ? NMOB : NMAX; blocks.count = N; D.fill(0); V.fill(0);
@@ -628,6 +638,8 @@ function frame(now) {
 
   // carousel: shows up around chapter 2 and turns with the pinned scroll
   carousel.visible = vis > .01;
+  // the pinned scroll turns another card to the front (or the carousel leaves) under a still mouse
+  if (hoverCard && (!carousel.visible || hoverCard !== cards[active])) { hoverCard = null; ringSync(); }
   if (carousel.visible) {
     carousel.scale.setScalar(.55 + .45 * ease(vis));
     carousel.rotation.y = -state.spin;
@@ -704,11 +716,8 @@ await Promise.race([fontsIn, new Promise(r => setTimeout(r, 3000))]);
 redrawType();
 fontsIn.then(redrawType); // fonts slower than the limit: draw again once they arrive
 
-// long recommendations scroll inside their card: wheel goes to the card (not Lenis), and keyboards can reach it
-$$('#tmBox blockquote').forEach(b => {
-  b.setAttribute('data-lenis-prevent', '');
-  if (b.scrollHeight > b.clientHeight + 2) { b.tabIndex = 0; b.setAttribute('aria-label', 'Recommendation, scrollable'); }
-});
+// long recommendations: shared/sections.js already makes each quote focusable, named after its author and
+// data-lenis-prevent (overwriting its aria-label here dropped the author's name)
 setLoad(manager.itemsLoaded >= manager.itemsTotal ? 100 : loadTarget);
 await new Promise(res => { if (!manager.itemsTotal || manager.itemsLoaded >= manager.itemsTotal) res(); else { manager.onLoad = res; setTimeout(res, 6000); } });
 setLoad(100);

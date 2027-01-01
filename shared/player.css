@@ -1,4 +1,6 @@
 /* The custom video player. Loaded by player.js itself, so any page that uses the player gets its look. */
+@keyframes vpspin { to { transform: rotate(360deg); } }
+@keyframes vpflash { 0% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.2); } }
 .vp { position: relative; background: #000; border-radius: var(--r, 20px); overflow: hidden; aspect-ratio: 16 / 9; width: 100%; outline: none; user-select: none; -webkit-user-select: none; }
 .vp:focus-visible { outline: 2px solid var(--a2, #22d3ee); outline-offset: 3px; }
 .vp:fullscreen { border-radius: 0; aspect-ratio: auto; }

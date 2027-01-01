@@ -72,7 +72,14 @@ setLoadText('Paving the roads');
 
 /* ---------- renderer, scene, camera ---------- */
 const canvas = $('#gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, powerPreference: 'high-performance' }); } catch (err) {
+  // no WebGL (blocked, old GPU, driver crash): say so instead of leaving the loader stuck on "Paving the roads"
+  const t = $('#ldText');
+  if (t) t.innerHTML = 'This mode needs WebGL, which this browser has turned off. <a href="../classic/" style="text-decoration:underline">Open the classic site</a> instead.';
+  $('#ldPct')?.remove();
+  throw err;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.25 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -696,7 +703,7 @@ let headL, headR;
 const S = { x: SPAWN.x, z: SPAWN.z, h: SPAWN.h, vx: 0, vz: 0, steer: 0, yaw: 0, roll: 0, pitch: 0, shake: 0, lastVf: 0, nos: 1, boost: 0, nosLock: false };
 const input = { keys: new Set(), stickX: 0, stickY: 0, nos: 0 };
 // a #/p/ deep link opens the case view inside initCase, before the case:open listener below exists
-let started = false, panelOpen = null, quickOpen = false, caseOpen = cs.isOpen, lastCaseClose = 0;
+let started = false, startReady = false, panelOpen = null, quickOpen = false, caseOpen = cs.isOpen, lastCaseClose = 0;
 let current = null, parkedFor = 0, autoOpened = false, route = null, spawnNoOpen = false;
 const run = { on: false, i: 0, count: 0, time: 0, order: [], best: 0, shown: 0 }; // mission run (time trial)
 try { run.best = +localStorage.getItem('drive-run-best') || 0; } catch {}
@@ -1389,12 +1396,14 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.key === 'Meta') { input.keys.clear(); if (e.key !== 'Meta') return; } // macOS drops keyups while Cmd is held
   if (e.key === 'Escape') {
     if (caseOpen || performance.now() - lastCaseClose < 400) return; // the case view handles its own Esc
+    // Esc in a search box with text clears it first; a second Esc closes the panel
+    if (panelOpen && e.target.matches?.('input[type="search"], input[type="text"]') && e.target.value) { e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); e.preventDefault(); return; }
     if (panelOpen) { closePanel(); e.preventDefault(); } else if (quickOpen) { closeQuick(); e.preventDefault(); }
     else if (run.on) { stopRun('Mission run cancelled'); e.preventDefault(); }
     return;
   }
   if (typing || paused()) {
-    if (!started && !typing && !quickOpen && (e.key === 'Enter' || e.code === 'Space') && e.target === document.body) { e.preventDefault(); start(); }
+    if (!started && startReady && !typing && !quickOpen && (e.key === 'Enter' || e.code === 'Space') && e.target === document.body) { e.preventDefault(); start(); }
     return;
   }
   if (GAME.has(e.code) && !(onButton && (e.code === 'Space'))) { input.keys.add(e.code); e.preventDefault(); } // Space on a focused button presses it
@@ -1648,8 +1657,10 @@ setTimeout(() => {
   const done = () => l?.remove();
   if (window.gsap && !reduced) gsap.to(l, { opacity: 0, duration: 0.5, onComplete: done }); else done();
   const deep = /^#\/p\//.test(location.hash);
+  startReady = true; // Enter/Space on the page start the drive only from here on: pressed under the loader they left
+  // the game started behind a start screen whose button then did nothing
   if (params.has('autostart') || params.has('zone') || deep) start();
-  else { $('#start').hidden = false; $('#startBtn').focus({ preventScroll: true }); }
+  else if (!started) { $('#start').hidden = false; $('#startBtn').focus({ preventScroll: true }); }
   if (params.has('quick')) openQuick();
   if (params.get('zone')) {
     const z = PLACES.find(p => p.id === params.get('zone'));

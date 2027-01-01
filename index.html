@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script>
     // Old links into the one-page site (e.g. /#work) now live in classic/: send them there before anything loads.
-    (function () { var go = function () { var h = location.hash; if (/^#(top|hero|impact|work|featured|experience|timeline|education|skills|services|summary|words|quotes|testimonials|contact|about|resume|portfolio)$/i.test(h)) location.replace('/classic/' + h); }; go(); addEventListener('hashchange', go); })();
+    (function () { var go = function () { var h = location.hash; if (/^#(top|hero|impact|work|featured|experience|timeline|education|skills|services|summary|words|quotes|testimonials|contact|about|resume|portfolio)$/i.test(h)) location.replace('/classic/' + h); else if (/^#\/p\/[^/]+/.test(h)) location.replace('/studio/' + h); }; go(); addEventListener('hashchange', go); })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Munes Bani Fawaz — Choose how to explore</title>

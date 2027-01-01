@@ -7,7 +7,8 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const split = s => (Array.isArray(s) ? s.map(x => String(x ?? '')) : String(s || '').split('|')).map(x => x.trim()).filter(Boolean);
 // Links from data.json end up in href attributes: esc() stops markup, this stops script URLs (javascript:, data:...).
 // Keeps http(s), mailto, tel and relative paths; anything else becomes '#'.
-export const safeUrl = u => { const s = String(u ?? '').trim(); return /^(https?:|mailto:|tel:)/i.test(s) || !/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : '#'; };
+export const safeUrl = u => { const s = String(u ?? '').trim().replace(/[\t\n\r]/g, ''); // browsers drop these inside a scheme (java\nscript:)
+  return /^(https?:|mailto:|tel:)/i.test(s) || !/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : '#'; };
 const list = v => (Array.isArray(v) ? v : []);
 export const slugify = s => String(s ?? '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
@@ -32,8 +33,8 @@ const POSTERS = { 'luna-ai': new URL('assets/img/portfolio/luna.jpg', ROOT).href
 
 function links(i) {
   return [[i.projectURL, i.projectURLText], [i.projectURL2, i.projectURLText2]]
-    .filter(([u]) => u && u !== '#')
-    .map(([url, text]) => ({ url: safeUrl(url), text: text || 'Open' }));
+    .map(([url, text]) => ({ url: safeUrl(url), text: text || 'Open' }))
+    .filter(l => l.url && l.url !== '#'); // after safeUrl, so a blocked (javascript:...) link is dropped, not shown as '#'
 }
 
 function version(v) {
@@ -67,7 +68,7 @@ export async function loadData() {
       title: String(i.title ?? ''),
       cat: i.category, catLabel: CATS[i.category] || 'Work', catPlural: catLabel(i.category, 2),
       desc: i.shortDescription || '',
-      html: i.description || '',
+      html: String(i.description ?? ''),
       stack: split(i.stack), platform: split(i.platform),
       client: i.client || '', date: i.projectDate || '',
       links: links(i),

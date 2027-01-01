@@ -42,7 +42,7 @@ kbd { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 .route { position: absolute; top: calc(112px + var(--safe-t)); left: 50%; transform: translateX(-50%); padding: 6px 12px 6px 14px; border-radius: 99px; font: 500 13px var(--mono); color: var(--a3); background: rgba(12, 8, 26, .6); border: 1px solid rgba(255, 181, 71, .35); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .route button { border: 0; background: rgba(255, 255, 255, .1); color: var(--ink); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 14px; }
 .map-box { position: absolute; left: clamp(12px, 2.5vw, 24px); bottom: calc(clamp(12px, 2.5vw, 24px) + var(--safe-b)); width: 180px; height: 180px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255, 255, 255, .18); box-shadow: 0 10px 40px rgba(0, 0, 0, .5), inset 0 0 0 4px rgba(12, 8, 26, .5); background: rgba(12, 8, 26, .7); }
-#minimap { width: 100%; height: 100%; display: block; cursor: pointer; }
+#minimap { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; } /* quick taps on the map must not double-tap zoom */
 .map-tip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, .75); font: 600 11px var(--mono); white-space: nowrap; pointer-events: none; }
 .speedo { position: absolute; right: clamp(12px, 2.5vw, 24px); bottom: calc(clamp(12px, 2.5vw, 24px) + var(--safe-b)); width: 150px; height: 150px; display: grid; place-items: center; pointer-events: none; }
 .speedo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -53,6 +53,8 @@ kbd { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 .speedo small { position: absolute; bottom: 30px; font: 500 11px var(--mono); color: var(--mute); }
 .hint { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .88); background: rgba(12, 8, 26, .58); border: 1px solid rgba(255, 255, 255, .1); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); width: max-content; max-width: calc(100vw - 440px); text-align: center; text-wrap: balance; pointer-events: none; }
 .hint[hidden] { display: none; }
+/* a two-line hint (901-1150px) would sit under the zone card: hide it while a card is up */
+.hud:has(.zone-card:not([hidden])) .hint { opacity: 0; }
 
 .zone-card { position: absolute; left: 50%; bottom: calc(56px + var(--safe-b)); transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); padding: 18px 20px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .16); background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 20px 60px rgba(0, 0, 0, .45); display: grid; gap: 6px; }
 .zone-card[hidden] { display: none; }
@@ -103,7 +105,10 @@ kbd { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
   .route button { width: 32px; height: 32px; }
 }
 @media (pointer: coarse) and (max-width: 560px) {
-  /* narrow phones: too little room between speedo and map, so the pills drop below them */
+  /* narrow phones: too little room between speedo and map, so the pills drop below them, and the drift score
+     and toasts drop below the pills (at 26% / 34% they landed on the zone and route pills) */
+  .drift { top: calc(270px + var(--safe-t)); }
+  .toast { top: calc(314px + var(--safe-t)); }
   .run-hud { top: calc(70px + var(--safe-t)); }
   .zone-tag, .route { max-width: calc(100vw - 200px); }
   .zone-tag { top: calc(192px + var(--safe-t)); }
@@ -191,9 +196,9 @@ kbd { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 .st-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
 @media (max-width: 640px) {
-  .bar-links { display: none; }
+  /* phones keep the sound toggle (the only one in this mode); the two links go, the logo still leads home */
+  .bar-links a { display: none; }
   .logo span { display: none; }
-  .bar .btn { margin-left: auto; }
   .qv-top .logo { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .zone-tag, .sp-fg { transition: none; } .qv-scroll { scroll-behavior: auto; } }
@@ -239,6 +244,14 @@ kbd { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 .ab-list { margin: 0; padding-left: 20px; color: #d8d3ea; display: grid; gap: 6px; }
 .qv-sec .ab-row [data-go=quick] { display: none; } /* already on the one-page view */
 
+/* desktop windows under ~860px: the centred zone card would cover the minimap and speedo, so it rises above them
+   (and above the run button stacked on the map) */
+@media (pointer: fine) and (max-width: 860px) {
+  .zone-card { bottom: calc(clamp(12px, 2.5vw, 24px) + 244px + var(--safe-b)); }
+}
+@media (pointer: fine) and (max-width: 640px) {
+  .zone-card { bottom: calc(clamp(12px, 2.5vw, 24px) + 196px + var(--safe-b)); }
+}
 /* narrow desktop windows (no touch): a smaller HUD so the map, run button and speedo stay in proportion */
 @media (pointer: fine) and (max-width: 640px) {
   .map-box { width: 132px; height: 132px; }

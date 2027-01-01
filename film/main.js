@@ -4,6 +4,8 @@
 import { loadData, esc, asset } from '../shared/data.js';
 import { initCase } from '../shared/case.js';
 import { soundOn as savedSound, setSound as saveSound, onFirstGesture } from '../shared/sound.js';
+// Safari before 15.4 has no Array#at; the film uses it while building
+if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; }, configurable: true, writable: true });
 
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -505,12 +507,15 @@ let soundOn = false, playing = false, swallowTap = false, ducked = false, gestur
 const vol = () => (ducked ? DUCKED : VOL);
 const fadeMusic = (v, d, done) => gsap.to(music, { volume: v, duration: d, ease: 'sine.inOut', overwrite: true, onComplete: done });
 const wantMusic = () => soundOn && playing && !document.hidden;
+// a hidden tab stops the ticker, so a fade would never finish there: cut the score at once
+const cutMusic = () => { gsap.killTweensOf(music); music.volume = 0; music.pause(); };
 // the score follows the site-wide sound setting; if the browser blocks it until a tap, a small hint says so
 const hint = $('#soundHint');
 function startMusic() {
   music.play().then(() => {
     hint.classList.remove('on');
     if (wantMusic()) fadeMusic(vol(), 1.5); // paused or muted while play() was pending: stay silent
+    else if (document.hidden) cutMusic(); // hidden while play() was pending: no ticker to finish a fade
     else fadeMusic(0, .3, () => { if (!wantMusic()) music.pause(); });
   }).catch(err => {
     // only a browser autoplay block waits for a tap; an interrupted play() (AbortError) or a missing or
@@ -551,8 +556,7 @@ function play() {
 function pause(now = false) {
   playing = false; master.pause(); setBtn(master.progress() >= 1 ? 'ended' : 'paused');
   scenes.forEach(s => s.v?.pause());
-  // a hidden tab stops the ticker, so a fade would never finish there: cut the score at once
-  if (now) { gsap.killTweensOf(music); music.volume = 0; music.pause(); }
+  if (now) cutMusic();
   else fadeMusic(0, .4, () => { if (!playing) music.pause(); });
   wake(true);
 }
@@ -568,6 +572,7 @@ const seek = t => {
   master.seek(t, true);
   scenes.forEach(s => { s.synced = false; });
   sync(true);
+  lastSec = -1; // a jump within the same second can still cross a chapter mark
   if (t >= total) finish(); // seeking to the end suppresses onComplete
   else if (!playing) setBtn('paused');
 };
@@ -607,11 +612,13 @@ function sync(force) {
   }
 }
 const track = $('#track'), prog = $('#prog'), timeEl = $('#time'), chapterEl = $('#chapter');
-let lastSec = -1;
+let lastSec = -1, lastT = -1;
 gsap.ticker.add(() => {
   if (!total) return;
   sync(false);
   const t = master.time();
+  if (t === lastT && lastSec !== -1) return; // paused: nothing moved (a rebuild or seek resets lastSec)
+  lastT = t;
   prog.style.transform = `scaleX(${t / total})`;
   const sec = Math.floor(t);
   if (sec !== lastSec) {
@@ -650,8 +657,8 @@ addEventListener('keydown', e => {
   // Space and Enter on a focused button or link belong to that control
   if ((k === ' ' || k === 'enter') && e.target.closest?.('button, a[href]')) return;
   if (k === ' ' || k === 'k') { e.preventDefault(); if (!e.repeat) toggle(); }
-  else if (k === 'arrowright') { e.preventDefault(); seek(master.time() + 5); }
-  else if (k === 'arrowleft') { e.preventDefault(); seek(master.time() - 5); }
+  else if (k === 'arrowright' || (k === 'arrowup' && e.target === track)) { e.preventDefault(); seek(master.time() + 5); }
+  else if (k === 'arrowleft' || (k === 'arrowdown' && e.target === track)) { e.preventDefault(); seek(master.time() - 5); }
   else if (k === 'home' && e.target === track) { e.preventDefault(); seek(0); }
   else if (k === 'end' && e.target === track) { e.preventDefault(); seek(total); }
   else if (k === 'n') nextStop();
@@ -670,29 +677,35 @@ stage.addEventListener('click', e => {
 });
 let resumeAfterCase = false, resumeAfterHide = false;
 addEventListener('case:open', () => { resumeAfterCase = resumeAfterCase || playing || resumeAfterHide; resumeAfterHide = false; if (playing) pause(); });
-addEventListener('case:close', () => { if (resumeAfterCase && !document.hidden) play(); resumeAfterCase = false; });
+addEventListener('case:close', () => { if (resumeAfterCase) { if (document.hidden) resumeAfterHide = true; else play(); } resumeAfterCase = false; });
 // a hidden tab pauses the film (and the score with it) and picks up again when the viewer comes back
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (playing) { resumeAfterHide = true; pause(true); } }
+  if (document.hidden) { if (playing) { resumeAfterHide = true; pause(true); } else if (!music.paused) cutMusic(); } // e.g. the end fade
   else if (resumeAfterHide) { resumeAfterHide = false; if (!cs.isOpen) play(); }
 });
 
 // the control bar only shows while the viewer moves, when paused, or while focus is inside it
 const ui = $('#ui');
 let idle;
+// keyboard focus inside the bar keeps it up; focus left on a button by a click or tap does not
+const kbFocus = () => {
+  const a = document.activeElement;
+  if (!a || !ui.contains(a)) return false;
+  try { return a.matches(':focus-visible'); } catch { return true; }
+};
 function wake(stay) {
   ui.classList.add('show'); clearTimeout(idle);
-  if (!stay) idle = setTimeout(() => { if (playing && !ui.contains(document.activeElement)) ui.classList.remove('show'); }, 2600);
+  if (!stay) idle = setTimeout(() => { if (playing && !kbFocus()) ui.classList.remove('show'); }, 2600);
 }
 addEventListener('pointermove', e => { if (e.pointerType !== 'touch') wake(); });
 addEventListener('touchstart', () => wake(), { passive: true });
-ui.addEventListener('focusin', () => wake(true));
+ui.addEventListener('focusin', () => wake(kbFocus()));
 ui.addEventListener('focusout', () => wake());
 
 /* ---------- layout changes: re-measure small changes; rebuild on the phone breakpoint or a big resize (rotation) ---------- */
 function rebuild() {
   if (!booted) return;
-  const t = master.time(), k = chapterAt(t), off = t - (chapters[k]?.t || 0), name = chapters[k]?.name;
+  const t = master.time(), k = chapterAt(t), off = t - (chapters[k]?.t || 0), name = chapters[k]?.name, ended = master.progress() >= 1;
   scenes.forEach(s => {
     [s.v, ...(s.stills || [])].forEach(m => { if (m?.tagName === 'VIDEO') { m.pause(); m.removeAttribute('src'); m.load(); } });
   });
@@ -702,7 +715,7 @@ function rebuild() {
   // Chapters come from the data only, so the same index is the same chapter; names can repeat (two roles at one company)
   const k2 = Math.max(0, chapters[k]?.name === name ? k : chapters.findIndex(c => c.name === name));
   const from = chapters[k2]?.t || 0, to = chapters[k2 + 1]?.t ?? total;
-  master.seek(Math.max(0, Math.min(from + off, to - .05, total)), true);
+  master.seek(ended ? total : Math.max(0, Math.min(from + off, to - .05, total)), true);
   lastSec = -1;
   scenes.forEach(s => { s.synced = false; });
   sync(true);
@@ -725,7 +738,8 @@ const first = [...new Set([...ctx.featured.map(p => p.poster), ...ctx.testimonia
 let done = 0;
 const loadImg = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { done++; $('#bootBar').style.transform = `scaleX(${done / first.length})`; r(); }; i.src = src; });
 await Promise.race([Promise.all(first.map(loadImg)), new Promise(r => setTimeout(r, 6000))]);
-await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+const faces = ['400 1em Geist', '700 1em Geist', '800 1em Geist', '1em "Instrument Serif"', 'italic 1em "Instrument Serif"', '500 1em "Geist Mono"'];
+await Promise.race([Promise.all(faces.map(f => document.fonts.load(f).catch(() => {}))).then(() => document.fonts.ready), new Promise(r => setTimeout(r, 1500))]);
 // built once the web fonts are in, so every measured layout (role points, quote pages, credits) is final
 mobile = mq.matches;
 buildFilm();

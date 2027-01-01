@@ -67,7 +67,7 @@
   <script>
     // The CV link and the name in the tab follow assets/data/data.json; the HTML values stay if it can't load.
     fetch('/assets/data/data.json').then(r => r.json()).then(d => {
-      if (d.config && d.config.cv_url) document.getElementById('cvLink').href = d.config.cv_url;
+      if (d.config && /^https?:\/\//i.test(d.config.cv_url || '')) document.getElementById('cvLink').href = d.config.cv_url; // http(s) only: no javascript: URLs
       if (d.profile && d.profile.name) document.title = 'Page not found — ' + d.profile.name;
     }).catch(() => {});
   </script>

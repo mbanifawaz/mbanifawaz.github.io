@@ -134,6 +134,7 @@
 
   <noscript><p class="nojs">This mode needs JavaScript. <a href="../classic/">Open the classic site</a>.</p></noscript>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
-  <script type="module" src="main.js"></script>
+  <!-- fires when main.js or an import (three.js from the CDN) fails to load, which would otherwise leave the loader spinning -->
+  <script type="module" src="main.js" onerror="var t=document.getElementById('ldText');if(t)t.innerHTML='Could not load the 3D engine. Check the connection and reload, or <a href=&quot;../classic/&quot; style=&quot;text-decoration:underline&quot;>open the classic site</a>.'"></script>
 </body>
 </html>

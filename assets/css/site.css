@@ -816,3 +816,42 @@ html:has(dialog[open]) { overflow: hidden; }
   .reveal { opacity: 1; transform: none; }
   .skill-bar span { width: var(--w); }
 }
+
+/* the fixed dock (right edge) covers the end of the footer line and its social icons once the page edge
+   comes within reach of it (below ~1280px wide): keep the footer's content clear of it */
+@media (max-width: 1280px) {
+  .footer { padding-right: calc(var(--gutter) + 56px); }
+}
+
+/* Low-end phones: dozens of blurred glass cards cost a lot while scrolling over playing previews, and behind
+   them is only the flat page background, so the blur shows nothing there. */
+@media (max-width: 920px), (pointer: coarse) {
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Print ---------- */
+/* Browsers drop backgrounds when printing: light text and gradient-clipped headings would vanish on white paper. */
+@media print {
+  :root { --bg: #fff; --text: #111; --muted: #333; --faint: #555; --line: #ddd; --line-2: #ccc; --glass: transparent; --glass-2: transparent; }
+  html, body { background: #fff; color: #111; }
+  html:has(dialog[open]) { overflow: visible; }
+  .preloader, .cursor-glow, .nav, .dock, .hero-canvas, .hero-grid, .aurora, .matrix, .scroll-cue, .logos, .float-chip,
+  .carousel-btns, .dots, .btn, .work-search, .work-bar .filters, .more, .form, .loop, .play-icon, .pill, .typer { display: none !important; }
+  .grad, .counter strong, .services i, .glitch::before, .glitch::after { background: none; color: #4338ca; -webkit-text-fill-color: #4338ca; }
+  .kicker, .job-company, .case-tag b, .edu .when, .tile-icon, .contact-list i { color: #4338ca; }
+  .glass, .portrait-meta, .tile-code { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .spot::before, .spot::after { display: none; }
+  .reveal { opacity: 1; transform: none; }
+  .hero { min-height: 0; padding: 0 0 24px; }
+  .hero-copy, .hero-visual { transform: none !important; }
+  .section { padding-top: 32px; }
+  .case, .card, .tile, .counter, .job, .quote, .side-card, .services article, .skill { break-inside: avoid; }
+  .job li.extra { display: block; }
+  .quotes { grid-auto-flow: row; grid-template-columns: 1fr 1fr; overflow: visible; }
+  .quote blockquote { display: block; }
+  .skill-bar span { width: var(--w); transition: none; }
+  .footer { padding-right: var(--gutter); }
+}
+
+/* contact form spam trap: invisible to people, filled in by bots */
+.hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }

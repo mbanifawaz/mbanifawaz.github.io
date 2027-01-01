@@ -380,6 +380,15 @@ const onResize = () => {
 addEventListener('resize', onResize);
 addEventListener('orientationchange', () => setTimeout(onResize, 150)); // some phones report the new size late
 narrowMQ.addEventListener?.('change', onResize);
+// the GPU dropped the context (driver reset, memory pressure on phones): fall back to the plain list of links
+// instead of leaving a frozen or black scene that still swallows clicks
+if (gl) $('#gl').addEventListener('webglcontextlost', () => {
+  if (entering) return; // already flying into a mode: the navigation is on its way
+  gl = false; begun = true;
+  document.documentElement.classList.add('nogl', 'js-ready'); document.body.classList.add('nogl');
+  $('#intro')?.remove(); document.querySelectorAll('.top, .hud').forEach(el => { el.inert = false; });
+  gsap.set('.hud, .top, .picker li', { clearProps: 'opacity,transform' });
+}, { once: true });
 
 /* ---------- input on the 3D scene ---------- */
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), par = { x: 0, y: 0 };
@@ -413,6 +422,7 @@ const gate = governor([
   () => { disposeComposer(composer); composer = null; bloom = null; fx = null; renderer.setPixelRatio(1); resize(); },
 ], { onStep: () => { $('#lite').hidden = false; } });
 function frame(now) {
+  if (!gl) return; // context lost: stop the loop (and the preview redraws)
   requestAnimationFrame(frame);
   if (!gate(now)) return;
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, k = 1 - Math.pow(reduce ? .0001 : .004, dt);
@@ -473,7 +483,7 @@ if (gl) {
     try { sessionStorage.setItem('mbf-started', '1'); } catch {}
     $('#intro').classList.add('gone');
     const tl = gsap.timeline();
-    tl.to('#intro', { opacity: 0, duration: reduce ? .2 : .9, ease: 'power2.out', onComplete: () => $('#intro').remove() })
+    tl.to('#intro', { opacity: 0, duration: reduce ? .2 : .9, ease: 'power2.out', onComplete: () => $('#intro')?.remove() })
       .to(camPos, { z: camHome.z, duration: reduce ? 0 : 2.6, ease: 'expo.out' }, 0);
     cards.forEach((c, i) => tl.to(c, { rise: 1, duration: reduce ? 0 : 1.6, ease: 'expo.out' }, reduce ? 0 : .25 + Math.abs(i - sel) * .12));
     if (!reduce) {

@@ -135,8 +135,10 @@ export function initCase(ctx) {
     if (x === 'prev') go(-1);
     if (x === 'next') go(1);
   });
-  root.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeRoute(); return; }
+  // on document, not the dialog: clicking the text moves focus to <body>, and Esc/arrows must still work then
+  document.addEventListener('keydown', e => {
+    if (!isOpen || e.defaultPrevented) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeRoute(); return; }
     if (e.key === 'Tab') { // keep focus inside the dialog (checked first, so it also works from inside the player)
       const f = [...root.querySelectorAll('button, a[href], input, textarea, select, video[controls], [tabindex]')]
         .filter(el => el.tabIndex >= 0 && !el.disabled && !el.hidden && el.offsetParent !== null);
@@ -144,8 +146,8 @@ export function initCase(ctx) {
       if (e.shiftKey && document.activeElement === f[0]) { f.at(-1).focus(); e.preventDefault(); }
       else if (!e.shiftKey && document.activeElement === f.at(-1)) { f[0].focus(); e.preventDefault(); }
     }
-    if (e.target.closest('.vp, input, textarea')) return;
-    const tab = e.target.closest('.cs-tabs [role=tab]');
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('.vp, input, textarea')) return; // Alt+Left is the browser's Back
+    const tab = e.target.closest?.('.cs-tabs [role=tab]');
     if (tab && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { // arrows move between version tabs, not projects
       const tabs = [...root.querySelectorAll('.cs-tabs [role=tab]')], n = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
       n.click(); n.focus(); e.preventDefault(); return;
@@ -157,10 +159,10 @@ export function initCase(ctx) {
   // routing
   let pendingList = null, pushed = false;
   function closeRoute() { if (pushed) history.back(); else { history.replaceState(null, '', location.pathname + location.search); hide(); } }
+  // location.hash is %-encoded (non-ASCII slugs), so compare decoded; a malformed %-escape must not throw
+  const hashSlug = () => { const m = location.hash.match(/^#\/p\/(.+)$/); if (!m) return null; try { return decodeURIComponent(m[1]); } catch { return m[1]; } };
   function route() {
-    const m = location.hash.match(/^#\/p\/(.+)$/);
-    let slug = null;
-    if (m) { try { slug = decodeURIComponent(m[1]); } catch { slug = m[1]; } } // a malformed %-escape must not throw
+    const slug = hashSlug();
     if (slug) show(slug, pendingList); else hide();
     pendingList = null;
   }
@@ -170,7 +172,7 @@ export function initCase(ctx) {
 
   return {
     // only a real history entry may later be left with history.back(); re-opening the current hash pushes nothing
-    open(slug, fromList) { pendingList = fromList || null; if (location.hash === `#/p/${slug}`) route(); else { pushed = true; location.hash = `/p/${slug}`; } },
+    open(slug, fromList) { pendingList = fromList || null; if (hashSlug() === slug) route(); else { pushed = true; location.hash = `/p/${slug}`; } },
     close: closeRoute,
     get isOpen() { return isOpen; },
   };

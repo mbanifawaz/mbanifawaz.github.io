@@ -54,7 +54,7 @@ export function createPlayer({ src, poster = '', title = '', narrated = false, a
   // silent screen recordings can start fast; the speed button shows and changes it
   if (rate !== 1) v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; $('.vp-speed').textContent = rate + '×'; }, { once: true });
   // Narrated films start with sound; silent demos start muted so they can play straight away.
-  v.volume = store.get('vp-volume', 1);
+  v.volume = Math.max(0, Math.min(1, Number(store.get('vp-volume', 1)) || 0)); // a bad stored value must not throw (volume only takes 0-1)
   v.muted = narrated ? store.get('vp-muted', false) : true;
   vol.value = v.muted ? 0 : v.volume;
   if (!('pictureInPictureEnabled' in document) || !document.pictureInPictureEnabled) $('[data-a=pip]').hidden = true;
@@ -74,7 +74,7 @@ export function createPlayer({ src, poster = '', title = '', narrated = false, a
   const mute = () => { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = .6; };
   const speed = () => { const i = (SPEEDS.indexOf(v.playbackRate) + 1) % SPEEDS.length; v.playbackRate = SPEEDS[i]; $('.vp-speed').textContent = SPEEDS[i] + '×'; };
   const full = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); else v.webkitEnterFullscreen?.(); };
-  const pip = () => { if (document.pictureInPictureElement) document.exitPictureInPicture(); else v.requestPictureInPicture?.().catch(() => {}); };
+  const pip = () => { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); else v.requestPictureInPicture?.().catch(() => {}); };
   const act = { play: toggle, back: () => seek(-10), fwd: () => seek(10), mute, speed, full, pip };
 
   root.addEventListener('click', e => {
@@ -144,5 +144,5 @@ export function createPlayer({ src, poster = '', title = '', narrated = false, a
   root.classList.add('show');
 
   if (autoplay) v.play().catch(() => {});
-  return { el: root, video: v, pause: () => v.pause(), destroy: () => { ac.abort(); clearTimeout(idle); if (document.fullscreenElement === root) document.exitFullscreen?.().catch(() => {}); v.pause(); v.removeAttribute('src'); v.load(); root.remove(); } };
+  return { el: root, video: v, pause: () => v.pause(), destroy: () => { ac.abort(); clearTimeout(idle); if (document.pictureInPictureElement === v) document.exitPictureInPicture().catch(() => {}); if (document.fullscreenElement === root) document.exitFullscreen?.().catch(() => {}); v.pause(); v.removeAttribute('src'); v.load(); root.remove(); } };
 }

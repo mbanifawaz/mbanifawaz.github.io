@@ -130,9 +130,9 @@ body:has(.ui.show) .sub:not(.top) { bottom: max(calc(var(--bar) + 4svh), calc(11
 
 /* controls */
 .ui { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; transition: opacity .5s; }
-.ui.show, .ui:focus-within { opacity: 1; }
+.ui.show { opacity: 1; } /* keyboard focus inside keeps .show on (see wake in main.js) */
 /* only the controls themselves take taps, so the gradient areas never cover a scene's button */
-.ui.show :is(a, button, .ui-track), .ui:focus-within :is(a, button, .ui-track) { pointer-events: auto; }
+.ui.show :is(a, button, .ui-track) { pointer-events: auto; }
 .ui-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: max(16px, env(safe-area-inset-top)) max(clamp(14px, 3vw, 32px), env(safe-area-inset-right)) 16px max(clamp(14px, 3vw, 32px), env(safe-area-inset-left)); background: linear-gradient(rgba(0, 0, 0, .7), transparent); }
 .ui-logo { display: flex; align-items: center; gap: 10px; min-height: 42px; text-decoration: none; font-weight: 600; font-size: 14px; }
 .ui-logo b { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--grad-btn); }

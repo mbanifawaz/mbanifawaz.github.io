@@ -25,7 +25,7 @@ const unstick = () => { if (!document.body.classList.contains('loading')) return
 addEventListener('error', unstick);
 addEventListener('unhandledrejection', unstick);
 // only http(s), mailto, tel and relative links from data.json reach an href (no javascript: URLs)
-const safeUrl = u => { const s = String(u ?? '').trim(); return !s || /^(https?:|mailto:|tel:|\/|\.|#)/i.test(s) || !/^[a-z][a-z0-9+.-]*:/i.test(s) ? s || '#' : '#'; };
+const safeUrl = u => { const s = String(u ?? '').trim(), t = s.replace(/[\u0000-\u0020\u007f]/g, ''); return !t || /^(https?:|mailto:|tel:|\/|\.|#)/i.test(t) || !/^[a-z][a-z0-9+.-]*:/i.test(t) ? s || '#' : '#'; };
 
 /* ---------------- data + DOM sections ---------------- */
 const ctx = await loadData();
@@ -61,7 +61,7 @@ const F = ctx.featured.slice(0, MAX_BOARDS);
 const years = C.years ?? ctx.years;
 
 $('#year').textContent = new Date().getFullYear();
-$('#cvLink').href = safeUrl(P.cv || ctx.cv);
+{ const cv = safeUrl(P.cv || ctx.cv); if (cv === '#') $('#cvLink').hidden = true; else $('#cvLink').href = cv; } // no CV: no button that opens this page in a new tab
 $('#hudXp').textContent = years;
 $('#hudMissions').textContent = F.length;
 $('#hudProjects').textContent = C.projects ?? ctx.projects.length;
@@ -97,7 +97,8 @@ renumber();
 /* ---------------- renderer ---------------- */
 const canvas = $('#gl');
 // No WebGL (old device, blocked GPU, too many contexts): keep the page as a plain scrolling site and stop here.
-const hasGL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; } })();
+// (the probe context is released at once: phones cap live GL contexts and it would otherwise linger until GC)
+const hasGL = (() => { try { const c = document.createElement('canvas'), g = window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch { return false; } })();
 let renderer = null;
 if (hasGL) try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' }); } catch { renderer = null; }
 if (!renderer) {
@@ -803,8 +804,10 @@ $('#mapMenuList').innerHTML = districts.map(d => `<li><button type="button" data
 // when the camera has moved enough to show.
 const mapSvg = $('#mapSvg');
 const pinStops = districts.map(d => stops.findIndex(s => s.id === d.id));
-const R = 72, CIRC = 2 * Math.PI * R;
-const tickXY = k => { const a = (pinStops[k] / N) * Math.PI * 2 - Math.PI / 2; return [80 + Math.cos(a) * R, 80 + Math.sin(a) * R]; };
+// the tour runs over 95% of the ring: on a full circle the first and last ticks (Neon Coast, Night Beach) sat on
+// the same spot, one hiding the other
+const R = 72, CIRC = 2 * Math.PI * R, ARC = .95;
+const tickXY = k => { const a = (pinStops[k] / N) * ARC * Math.PI * 2 - Math.PI / 2; return [80 + Math.cos(a) * R, 80 + Math.sin(a) * R]; };
 const rect = (x, z, w, d, cls) => `<rect class="${cls}" x="${(x - w / 2).toFixed(1)}" y="${(z - d / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${d.toFixed(1)}"/>`;
 const routeD = posCurve.getPoints(200).map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.z.toFixed(1)).join('');
 const lotsD = lots.map(l => `M${(l.x - l.w / 2).toFixed(1)} ${(l.z - l.d / 2).toFixed(1)}h${l.w.toFixed(1)}v${l.d.toFixed(1)}h${(-l.w).toFixed(1)}z`).join('');
@@ -833,7 +836,7 @@ function updateMap() {
     mapX = camPos.x; mapZ = camPos.z; mapHead = head;
     mapWorld.setAttribute('transform', `translate(80 80) rotate(${(-head).toFixed(1)}) scale(${MAP_S}) translate(${(-camPos.x).toFixed(1)} ${(-camPos.z).toFixed(1)})`);
   }
-  const off = (CIRC * (1 - u)).toFixed(1);
+  const off = (CIRC * (1 - u * ARC)).toFixed(1);
   if (off !== mapOff) { mapOff = off; mapDone.setAttribute('stroke-dashoffset', off); }
   if (Math.abs(u - progU) > .0015) { progU = u; progFill.style.transform = `scaleX(${u.toFixed(4)})`; }
 }
@@ -858,6 +861,7 @@ function travelTo(stop) {
 for (const ev of ['wheel', 'touchstart']) addEventListener(ev, () => { travel = null; }, { passive: true });
 const districtHeading = id => (id === 'missions' ? $('#mTitle') : document.getElementById(id)?.querySelector('h1, h2'));
 function goDistrict(id, focus = false) {
+  if (id === 'missions' && !F.length) id = districts[1]?.id || 'hero'; // no Mission Row: "Start the tour" goes to the next district
   const i = stops.findIndex(s => s.id === id); if (i < 0) return;
   travelTo(i);
   if (focus) { const h = districtHeading(id); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
@@ -899,7 +903,7 @@ function setMission(i) {
   if (i === announceMission) { mLive.textContent = `Mission ${i + 1} of ${F.length}: ${p.title}`; announceMission = -1; }
   if (window.gsap && !REDUCED) gsap.fromTo('#mission > *', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .45, stagger: .04, ease: 'power3.out', overwrite: true });
 }
-function goMission(i) { announceMission = i; travelTo(M0 + i); }
+function goMission(i) { announceMission = i === mission ? -1 : i; travelTo(M0 + i); }
 $('#mStart').addEventListener('click', () => { if (F[mission]) cs.open(F[mission].slug, F); });
 setMission(0);
 
@@ -976,8 +980,11 @@ if (!MOBILE) addEventListener('pointermove', e => {
 /* case view: stop scrolling and the render loop while it is open */
 let paused = false;
 const loading = () => document.body.classList.contains('loading');
-addEventListener('case:open', () => { lenis?.stop(); paused = true; tip.hidden = true; });
-addEventListener('case:close', () => { if (!loading()) lenis?.start(); paused = false; });
+addEventListener('case:open', () => { lenis?.stop(); paused = true; tip.hidden = true; document.body.style.cursor = ''; });
+addEventListener('case:close', () => {
+  if (!loading()) lenis?.start(); paused = false;
+  if (keepU !== null) { const y = scrollFromU(keepU); keepU = null; if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y); }
+});
 // a deep link (#/p/slug) opens the case before these listeners exist
 if (cs.isOpen) { paused = true; lenis?.stop(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clock.getDelta(); });
@@ -1085,13 +1092,14 @@ function scrollFromU(v) {
   const x = clamp(v, 0, 1) * N, i = Math.min(Math.floor(x), N - 1);
   return keys[i] + (x - i) * (keys[i + 1] - keys[i]);
 }
-let lastW = innerWidth;
+let lastW = innerWidth, keepU = null; // keepU: tour position to restore when a case closed over a width change
 addEventListener('resize', () => {
   frameCamera();
   renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight);
   // a width change (rotation, window resize) reflows every district, so the same scrollY now means another place:
   // keep the visitor where they were. Height-only changes (mobile URL bar) are left alone so a touch scroll is not fought.
   const keep = innerWidth !== lastW && !travel && !cs.isOpen ? u : null;
+  if (innerWidth !== lastW && cs.isOpen && keepU === null) keepU = u; // rotated while a case is open: restore on close
   lastW = innerWidth;
   layout();
   lenis?.resize();
@@ -1110,27 +1118,25 @@ const missionCard = $('#mission');
 let fadeQueued = false;
 function fadeStep() {
   fadeQueued = false;
-  const h = innerHeight;
-  if (!NARROW.matches) {
-    for (const el of [...fadePanels, missionCard]) { el.style.opacity = ''; el.style.pointerEvents = ''; }
-    mapEl.classList.remove('tuck'); return;
-  }
-  const mr = mapEl.getBoundingClientRect();
-  let overMap = false;
-  const apply = (el, a) => {
-    el.style.opacity = a > .995 ? '' : a.toFixed(3);
-    el.style.pointerEvents = a < .15 ? 'none' : '';
-    if (a > .3) { const r = el.getBoundingClientRect(); if (r.bottom > mr.top + 8 && r.top < mr.bottom && r.right > mr.left) overMap = true; }
-  };
-  for (const el of fadePanels) {
-    const r = el.getBoundingClientRect();
-    apply(el, Math.min(smooth(h * .2, h * .5, r.bottom), 1 - smooth(h * .62, h * .9, r.top)));
-  }
+  const h = innerHeight, narrow = NARROW.matches;
+  // the map's own box without its tuck transform (scaled from the bottom-right corner): measuring the scaled box made
+  // the tuck switch itself off and on again at the edges while scrolling
+  const mb = mapEl.getBoundingClientRect(), mr = { right: mb.right, bottom: mb.bottom, left: mb.right - mapEl.offsetWidth, top: mb.bottom - mapEl.offsetHeight };
+  const hits = r => r.bottom > mr.top + 8 && r.top < mr.bottom && r.right > mr.left && r.left < mr.right;
+  // read every box first, then write, so the loop does not force a style flush per panel on slow phones
+  const items = fadePanels.map(el => { const r = el.getBoundingClientRect(); return { el, r, a: narrow ? Math.min(smooth(h * .2, h * .5, r.bottom), 1 - smooth(h * .62, h * .9, r.top)) : 1 }; });
   // the mission card lives in a sticky stage: it shows only while the stage is (nearly) pinned
   if (!missionsEl.hidden) {
-    const r = missionsEl.getBoundingClientRect();
-    apply(missionCard, Math.min(1 - smooth(h * .06, h * .3, r.top), smooth(h * .62, h * .92, r.bottom)));
+    const s = missionsEl.getBoundingClientRect();
+    items.push({ el: missionCard, r: missionCard.getBoundingClientRect(), a: narrow ? Math.min(1 - smooth(h * .06, h * .3, s.top), smooth(h * .62, h * .92, s.bottom)) : 1 });
   }
+  let overMap = false;
+  for (const { el, r, a } of items) {
+    el.style.opacity = a > .995 ? '' : a.toFixed(3);
+    el.style.pointerEvents = a < .15 ? 'none' : '';
+    if (a > .3 && hits(r)) overMap = true;
+  }
+  // any width: wide panels reach under the corner map between ~820 and ~1300 px too
   mapEl.classList.toggle('tuck', overMap);
 }
 const queueFade = () => { if (!fadeQueued) { fadeQueued = true; requestAnimationFrame(fadeStep); } };
