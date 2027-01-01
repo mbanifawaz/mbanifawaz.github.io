@@ -49,6 +49,9 @@ img, video, canvas { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
 .mono { font-family: var(--mono); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* the page behind an open project doesn't scroll along (phones especially) */
+html:has(dialog[open]) { overflow: hidden; }
 .container { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
 ::selection { background: rgba(139, 92, 246, 0.45); }
 /* one visible keyboard focus ring everywhere (form fields keep their own glow) */
@@ -451,7 +454,7 @@ button { font: inherit; color: inherit; }
   transition: background 0.2s, color 0.2s;
 }
 .filters button:hover { color: var(--text); }
-.filters button[aria-selected="true"] { background: rgba(255, 255, 255, 0.1); color: var(--text); box-shadow: 0 0 0 1px var(--line-2) inset; }
+.filters button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.1); color: var(--text); box-shadow: 0 0 0 1px var(--line-2) inset; }
 .filters sup { font: 0.66rem var(--mono); opacity: 0.6; margin-left: 4px; }
 
 .work-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -573,7 +576,8 @@ button { font: inherit; color: inherit; }
 .dots { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
 .dots button { position: relative; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 8px; background: var(--line-2); cursor: pointer; transition: width 0.3s var(--ease), background 0.3s; }
 .dots button::after { content: ""; position: absolute; inset: -18px -4px; } /* 44px-tall tap area around the small dot */
-.dots button[aria-selected="true"] { width: 26px; background: var(--grad); }
+.dots[hidden] { display: none; }
+.dots button[aria-pressed="true"] { width: 26px; background: var(--grad); }
 
 /* ---------- Contact ---------- */
 .contact { display: grid; grid-template-columns: 1fr 1.05fr; gap: 48px; padding: clamp(24px, 5vw, 56px); overflow: hidden; isolation: isolate; }
@@ -648,7 +652,6 @@ button { font: inherit; color: inherit; }
 }
 .dock-btn:hover { transform: translateY(-2px); border-color: rgba(139, 92, 246, 0.6); }
 .dock-wa { background: #16a34a; border-color: #22c55e; }
-.dock-btn[aria-pressed="true"] { color: var(--cyan); border-color: rgba(34, 211, 238, 0.5); }
 .dock-top { opacity: 0; visibility: hidden; }
 .dock-top.show { opacity: 1; visibility: visible; }
 .dock-extra { display: grid; gap: 8px; }
@@ -682,11 +685,9 @@ button { font: inherit; color: inherit; }
 .modal-media img, .modal-media video { width: 100%; max-height: 58svh; object-fit: contain; margin: 0 auto; }
 .modal-media img { cursor: zoom-in; }
 .modal-media.zoomed img { max-height: none; cursor: zoom-out; }
-.speed { display: flex; align-items: center; gap: 6px; padding: 10px 22px; border-bottom: 1px solid var(--line); }
-.speed[hidden] { display: none; }
-.speed .mono { font-size: 0.72rem; color: var(--faint); margin-right: 6px; }
-.speed button { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; font: 0.76rem var(--mono); color: var(--muted); cursor: pointer; }
-.speed button.on { color: var(--text); background: var(--glass-2); border-color: var(--line-2); }
+/* the shared player (shared/player.css) sits flush in the media strip and is capped like the images */
+.modal-media .vp { max-height: 58svh; border-radius: 0; }
+.modal-media .vp video { max-height: none; }
 .modal-body { padding: 28px clamp(20px, 4vw, 40px) 36px; }
 .modal-body h3 { margin: 10px 0 22px; font-size: clamp(1.7rem, 3.4vw, 2.4rem); line-height: 1.08; font-weight: 650; letter-spacing: -0.035em; }
 .modal-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; margin: 0 0 24px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--line); }
@@ -731,6 +732,14 @@ button { font: inherit; color: inherit; }
   .quotes { grid-auto-columns: calc((100% - 16px) / 2); }
 }
 
+/* full link row but less room: the mode switch goes icon-only and "Hire me" (same as Contact) steps aside */
+@media (min-width: 981px) and (max-width: 1200px) {
+  .nav-inner { gap: 16px; }
+  .nav-mode { min-width: 40px; min-height: 40px; justify-content: center; padding: 0; }
+  .nav-mode span { display: none; }
+  .nav-hire { display: none; }
+}
+
 @media (max-width: 980px) {
   .nav-toggle { display: block; }
   .nav-hire { display: none; }
@@ -740,6 +749,7 @@ button { font: inherit; color: inherit; }
     padding: 10px;
     border-radius: 18px; border: 1px solid var(--line-2);
     background: rgba(10, 12, 20, 0.97); backdrop-filter: blur(16px);
+    max-height: calc(100vh - 82px); max-height: calc(100dvh - 82px); overflow-y: auto; overscroll-behavior: contain; /* short landscape phones */
     opacity: 0; visibility: hidden; transform: translateY(-8px);
     transition: opacity 0.25s, transform 0.25s var(--ease), visibility 0.25s;
   }
@@ -789,6 +799,15 @@ button { font: inherit; color: inherit; }
   .portrait-meta { display: none; }
   .hero { padding-top: 92px; }
   .hero-inner { gap: 32px; }
+}
+
+/* touch screens: every control at least 44px tall */
+@media (pointer: coarse) {
+  .socials a, .socials-sm a { width: 44px; height: 44px; }
+  .filters button { min-height: 44px; }
+  .nav-mode { min-height: 44px; }
+  .more { min-height: 44px; }
+  .edu summary { padding: 12px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

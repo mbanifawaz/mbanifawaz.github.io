@@ -91,9 +91,11 @@ export function createPlayer({ src, poster = '', title = '', narrated = false, a
     if (now - lastTap < 300) { seek(x < r.left + r.width / 2 ? -10 : 10); lastTap = 0; } else { lastTap = now; wake(); }
   }, { passive: true });
 
-  v.addEventListener('play', () => { root.classList.add('playing'); if (root.classList.contains('ended')) { root.classList.remove('ended'); $('.vp-big').innerHTML = icon('play', 34); } set('play', icon('pause'), 'Pause'); wake(); });
-  v.addEventListener('pause', () => { root.classList.remove('playing'); set('play', icon('play'), 'Play'); root.classList.add('show'); });
-  v.addEventListener('ended', () => { root.classList.add('ended'); $('.vp-big').innerHTML = icon('replay', 34); });
+  // the big button fades out while playing: take it out of the tab order then, so focus never lands on it unseen
+  const big = $('.vp-big'), bigState = (on, label) => { if (!on && document.activeElement === big) root.focus({ preventScroll: true }); big.tabIndex = on ? 0 : -1; big.setAttribute('aria-hidden', String(!on)); if (label) big.setAttribute('aria-label', label); };
+  v.addEventListener('play', () => { root.classList.add('playing'); if (root.classList.contains('ended')) { root.classList.remove('ended'); big.innerHTML = icon('play', 34); } bigState(false, 'Play'); set('play', icon('pause'), 'Pause'); wake(); });
+  v.addEventListener('pause', () => { root.classList.remove('playing'); bigState(true); set('play', icon('play'), 'Play'); root.classList.add('show'); });
+  v.addEventListener('ended', () => { root.classList.add('ended'); big.innerHTML = icon('replay', 34); bigState(true, 'Replay'); });
   v.addEventListener('waiting', () => root.classList.add('wait'));
   ['playing', 'canplay', 'seeked'].forEach(ev => v.addEventListener(ev, () => root.classList.remove('wait')));
   ['timeupdate', 'progress', 'loadedmetadata', 'durationchange'].forEach(ev => v.addEventListener(ev, paint));

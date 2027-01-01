@@ -78,6 +78,8 @@
   <noscript><style>.keys, .intro, #gl { display: none; }</style></noscript><!-- the Enter button and mode links work without JS -->
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
-  <script type="module" src="/chooser.js"></script>
+  <!-- if chooser.js or three.js can't load (offline fallback page, CDN down), show the plain list of modes at once
+       instead of waiting out the 6 s title-screen fail-safe -->
+  <script type="module" src="/chooser.js" onerror="document.documentElement.classList.add('nogl','js-ready');document.body.classList.add('nogl');var i=document.getElementById('intro');if(i)i.remove()"></script>
 </body>
 </html>

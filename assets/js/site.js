@@ -42,6 +42,10 @@
     return node;
   };
   const splitList = str => String(str || '').split('|').map(s => s.trim()).filter(Boolean);
+  // Links from data.json go into href: only web, mail, phone and in-page links (no javascript: or data: URLs).
+  // Same rule as shared/data.js safeUrl, but a rejected link comes back empty so it can be left out.
+  const safeUrl = u => { const v = String(u ?? '').trim(); return /^(https?:|mailto:|tel:)/i.test(v) || !/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : ''; };
+  const pct = n => Math.max(0, Math.min(100, Number(n) || 0));
 
   /* ---------- Preloader ---------- */
   const preloader = $('#preloader');
@@ -64,6 +68,7 @@
   /* ---------- Static bits ---------- */
   // Name, years, age, counters, facts and contact details come from data.json (profile): see applyProfile.
   $('#year').textContent = new Date().getFullYear();
+  $$('[data-cv]').forEach(a => { a.href = DEFAULT_CV; }); // data.json's config.cv_url replaces it in render()
 
   /* ---------- Nav ---------- */
   const nav = $('#nav');
@@ -77,6 +82,9 @@
   toggle.addEventListener('click', () => setMenu(!links.classList.contains('open')));
   links.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+  document.addEventListener('click', e => {
+    if (links.classList.contains('open') && !links.contains(e.target) && !toggle.contains(e.target)) setMenu(false);
+  });
 
   const heroCopy = $('#heroCopy');
   const heroVisual = $('#heroVisual');
@@ -254,32 +262,50 @@
   $$('[data-count]').forEach(c => counterWatcher.observe(c));
 
   /* Card videos are heavy: attach the source only when a card nears the screen,
-     and only play while it is visible. */
+     and only play while it is visible (and no project is open on top of them).
+     With reduced motion they show a still frame and play only while the card is hovered or focused. */
+  const nearVideos = new Set();
+  const playPreview = v => {
+    v.playbackRate = v._rate;
+    v.play().catch(() => {});
+  };
+  const previewsPaused = () => document.getElementById('modal')?.open;
   const videoWatcher = new IntersectionObserver(entries => {
     entries.forEach(({ target, isIntersecting }) => {
       if (isIntersecting) {
-        if (!target.getAttribute('src')) target.src = target.dataset.src;
-        target.playbackRate = target._rate;
-        target.play().catch(() => {});
-      } else if (target.getAttribute('src')) {
-        target.pause();
+        nearVideos.add(target);
+        if (!target.getAttribute('src')) target.src = target.dataset.src + (reduceMotion ? '#t=0.1' : '');
+        if (!reduceMotion && !previewsPaused()) playPreview(target);
+      } else {
+        nearVideos.delete(target);
+        if (target.getAttribute('src')) target.pause();
       }
     });
   }, { rootMargin: '200px 0px' });
+  const pausePreviews = () => nearVideos.forEach(v => v.pause());
+  const resumePreviews = () => { if (!reduceMotion) nearVideos.forEach(playPreview); };
 
   const previewVideo = (src, rate = PREVIEW_RATE) => {
-    const v = el('video', { 'data-src': src, muted: '', loop: '', playsinline: '', preload: 'none' });
+    const v = el('video', { 'data-src': src, muted: '', loop: '', playsinline: '', preload: reduceMotion ? 'metadata' : 'none', 'aria-hidden': 'true' });
     v.muted = true;
     v._rate = rate;
     v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
     videoWatcher.observe(v);
     return v;
   };
+  // reduced motion: a preview plays only on purpose (hover or keyboard focus on its card)
+  const hoverPreview = (card, v) => {
+    if (!reduceMotion || !v) return;
+    const on = () => { if (v.getAttribute('src') && !previewsPaused()) playPreview(v); };
+    const off = () => v.pause();
+    card.addEventListener('pointerenter', on); card.addEventListener('focus', on);
+    card.addEventListener('pointerleave', off); card.addEventListener('blur', off);
+  };
 
   /* ---------- Data ---------- */
   // shared/data.js builds the profile (name, roles, facts, contact...) the same way for every mode
   Promise.all([
-    fetch(ROOT + 'assets/data/data.json').then(r => r.json()).then(rooted),
+    fetch(ROOT + 'assets/data/data.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).then(rooted),
     import(ROOT + 'shared/data.js').catch(err => { console.error('Could not load shared/data.js', err); return null; })
   ])
     .then(([data, shared]) => render(data, shared))
@@ -294,28 +320,31 @@
       document.body.innerHTML = '';
       document.body.style.overflow = 'hidden';
       document.body.append(el('iframe', {
-        src: 'https://mbanifawaz.github.io/coming-soon/',
+        src: ROOT + 'coming-soon/',
         title: 'Coming soon',
         style: 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999'
       }));
       return;
     }
 
-    const cv = config.cv_url || DEFAULT_CV;
+    const cv = safeUrl(config.cv_url) || DEFAULT_CV;
     $$('[data-cv]').forEach(a => { a.href = cv; });
     if (shared) applyProfile(shared.buildProfile(data), data);
 
+    // every list is optional: a partial data.json leaves a section empty instead of stopping the page
+    const list = v => (Array.isArray(v) ? v.filter(Boolean) : []);
     const resume = data.resume || {};
-    const portfolio = data.portfolio || { filters: [], items: [] };
+    const portfolio = { filters: list(data.portfolio?.filters).filter(f => f.value), items: list(data.portfolio?.items) };
+    const experience = list(resume.experience);
 
-    renderSocials(data.links || []);
-    renderLogos(resume.experience || [], portfolio.items);
+    renderSocials(list(data.links));
+    renderLogos(experience, portfolio.items);
     renderWork(portfolio);
-    if (resume.summary) $('#summary').textContent = resume.summary.description;
-    renderTimeline(resume.experience || []);
-    renderEducation(resume.education || []);
-    renderSkills(data.skills?.data || []);
-    renderQuotes(data.testimonials || []);
+    if (resume.summary?.description) $('#summary').textContent = resume.summary.description;
+    renderTimeline(experience);
+    renderEducation(list(resume.education));
+    renderSkills(list(data.skills?.data).filter(s => s.name));
+    renderQuotes(list(data.testimonials));
     // without shared/data.js the counters in the HTML still get the live numbers
     if (!shared) {
       const pc = $('#projectsCount'); if (pc && data.portfolio?.items?.length) pc.dataset.count = data.portfolio.items.length;
@@ -362,8 +391,9 @@
     }
     if (p.roles.length) {
       const untouched = $('#typer').textContent === ROLES[0]; // the typewriter has not started yet (or never will)
-      ROLES = p.roles;
+      ROLES = p.roles.map(String);
       if (untouched) $('#typer').textContent = ROLES[0];
+      text('#rolesText', ROLES.join(', ')); // screen readers get the whole list once, not every typed letter
     }
     fill($('#heroSub'), [
       "I'm ", el('strong', { text: p.name }), ...(p.alias ? [', a.k.a. ', el('strong', { text: p.alias })] : []), `. ${p.intro}`,
@@ -410,7 +440,7 @@
     ])));
 
     // at a glance
-    const link = (href, label, ext) => el('a', { href, text: label, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null });
+    const link = (href, label, ext) => el('a', { href: safeUrl(href) || null, text: label, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null });
     const tel = p.phoneDigits ? `tel:+${p.phoneDigits}` : '';
     const facts = [
       ['Based in', p.location],
@@ -425,7 +455,7 @@
     ].filter(([, v]) => v);
     fill($('#facts'), facts.map(([k, v]) => el('li', {}, [el('span', { text: k }), v])));
     if (p.languages.length) fill($('#langs'), p.languages.map(l => el('li', {}, [
-      el('span', { text: l.name }), el('em', { text: l.level }), el('i', { style: `--w:${l.percent}%` })
+      el('span', { text: l.name }), el('em', { text: l.level }), el('i', { style: `--w:${pct(l.percent)}%` })
     ])));
     if (p.accomplishments.length) fill($('#accomplish'), p.accomplishments.map(a => el('li', { text: a })));
 
@@ -442,17 +472,18 @@
     if (fb) fb.replaceChildren('© ', el('span', { id: 'year', text: new Date().getFullYear() }), ` ${p.brand}`);
     text('#footerLine', `${p.name}, ${p.titleLong}`);
     const call = $('#dockCall'); if (call) { if (tel) call.href = tel; else call.style.display = 'none'; }
-    const wa = $('#dockWa'); if (wa) { if (p.whatsapp) wa.href = p.whatsapp; else wa.style.display = 'none'; }
+    const wa = $('#dockWa'); if (wa) { if (safeUrl(p.whatsapp)) wa.href = safeUrl(p.whatsapp); else wa.style.display = 'none'; }
   }
 
   const SOCIAL_NAMES = { linkedin: 'LinkedIn', github: 'GitHub', youtube: 'YouTube', whatsapp: 'WhatsApp', 'twitter-x': 'X', twitter: 'X', envelope: 'Email' };
   function renderSocials(list) {
     [$('#socials'), $('#footerSocials')].forEach(ul => list.forEach(l => {
-      const key = (l.icon.match(/bi-([a-z-]+)/) || [, 'link'])[1];
+      if (!l || !safeUrl(l.href)) return;
+      const key = (String(l.icon || '').match(/bi-([a-z-]+)/) || [, 'link'])[1];
       const name = SOCIAL_NAMES[key] || key.replace(/^./, c => c.toUpperCase());
       ul.append(el('li', {}, el('a', {
-        href: l.href, target: '_blank', rel: 'noopener', 'aria-label': name, title: name
-      }, el('i', { class: l.icon }))));
+        href: safeUrl(l.href), target: '_blank', rel: 'noopener', 'aria-label': name, title: name
+      }, el('i', { class: l.icon || 'bi bi-link-45deg', 'aria-hidden': 'true' }))));
     }));
   }
 
@@ -476,7 +507,7 @@
   let labels = {};
 
   function renderWork({ filters, items }) {
-    labels = Object.fromEntries(filters.map(f => [f.value.replace('.', ''), f.label]));
+    labels = Object.fromEntries(filters.map(f => [String(f.value).replace('.', ''), f.label]));
     // Shown in the order of data.json: that order is curated so the first
     // projects show the range (languages, platforms, scale), not just the newest.
     const sorted = items;
@@ -485,16 +516,16 @@
     const featured = items.filter(i => i.featured);
     const featuredBox = $('#featured');
     featured.forEach((item, i) => {
-      const media = el('div', { class: 'case-media' },
-        item.video ? previewVideo(item.video) : el('img', { src: item.image, alt: '', loading: 'lazy' }));
+      const vid = item.video ? previewVideo(item.video) : null;
+      const media = el('div', { class: 'case-media' }, vid || (item.image ? el('img', { src: item.image, alt: '', loading: 'lazy' }) : null));
       const card = el('button', { type: 'button', class: 'case glass spot' }, [
         media,
         el('div', { class: 'case-body' }, [
           el('div', { class: 'case-tag' }, [
-            el('b', { text: `0${i + 1}` }),
+            el('b', { text: String(i + 1).padStart(2, '0') }),
             el('span', { text: labels[item.category] || 'Project' }),
-            el('span', { text: '·' }),
-            el('span', { text: item.client })
+            item.client ? el('span', { text: '·' }) : null,
+            item.client ? el('span', { text: item.client }) : null
           ]),
           el('h3', { text: item.title }),
           el('p', { text: item.shortDescription }),
@@ -504,6 +535,7 @@
         ])
       ]);
       card.addEventListener('click', () => openModal(featured, i));
+      hoverPreview(card, vid);
       featuredBox.append(card);
     });
     reveal($$('.case', featuredBox));
@@ -511,8 +543,9 @@
     // All projects
     const grid = $('#workGrid');
     const cards = sorted.map(item => {
+      const vid = item.video ? previewVideo(item.video) : null;
       const media = el('div', { class: 'card-media' }, [
-        item.video ? previewVideo(item.video) : el('img', { src: item.image, alt: '', loading: 'lazy' }),
+        vid || (item.image ? el('img', { src: item.image, alt: '', loading: 'lazy' }) : null),
         el('span', { class: 'badge', text: labels[item.category] || 'Work' }),
         item.video ? el('span', { class: 'play-icon', 'aria-hidden': 'true' }, el('i', { class: 'bi bi-play-fill' })) : null
       ]);
@@ -526,6 +559,7 @@
         ])
       ]);
       card._item = item;
+      hoverPreview(card, vid);
       card.addEventListener('click', () => {
         const visible = cards.filter(c => !c.classList.contains('hidden'));
         openModal(visible.map(c => c._item), visible.indexOf(card));
@@ -538,14 +572,14 @@
     const bar = $('#filters');
     let activeCat = '';
     filters.forEach(f => {
-      const key = f.value.replace('.', '');
+      const key = String(f.value).replace('.', '');
       const count = f.value === '*' ? items.length : items.filter(i => i.category === key).length;
       if (!count) return;
-      const b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(f.value === '*') }, [
+      const b = el('button', { type: 'button', 'aria-pressed': String(f.value === '*') }, [
         document.createTextNode(f.label), el('sup', { text: count })
       ]);
       b.addEventListener('click', () => {
-        $$('button', bar).forEach(x => x.setAttribute('aria-selected', String(x === b)));
+        $$('button', bar).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
         activeCat = f.value === '*' ? '' : key;
         applyFilters();
       });
@@ -589,12 +623,19 @@
   const modal = $('#modal');
   const media = $('#modalMedia');
   // project videos use the same custom player as the other modes (shared/player.js, loaded on first use)
-  let player = null, playerMod = null;
+  let player = null, playerMod = null, mediaToken = 0;
   const loadPlayer = () => (playerMod ||= import(ROOT + 'shared/player.js'));
   const dropPlayer = () => { if (player) { player.destroy(); player = null; } };
   const closeModal = () => { if (modal.open) modal.close(); };
-  modal.addEventListener('close', () => { dropPlayer(); media.innerHTML = ''; });
-  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  modal.addEventListener('close', () => {
+    mediaToken++; // a player still loading must not appear (and play) in the closed dialog
+    dropPlayer(); media.innerHTML = '';
+    resumePreviews();
+  });
+  // backdrop click closes, but not a text selection that started inside and ended on the backdrop
+  let downOnBackdrop = false;
+  modal.addEventListener('pointerdown', e => { downOnBackdrop = e.target === modal; });
+  modal.addEventListener('click', e => { if (e.target === modal && downOnBackdrop) closeModal(); downOnBackdrop = false; });
   $('#modalClose').addEventListener('click', closeModal);
   $('#modalPrev').addEventListener('click', () => showProject(modalIndex - 1));
   $('#modalNext').addEventListener('click', () => showProject(modalIndex + 1));
@@ -606,12 +647,12 @@
   media.addEventListener('click', e => { if (e.target.tagName === 'IMG') media.classList.toggle('zoomed'); });
 
   function openModal(list, index) {
+    if (!list.length || index < 0) return;
     modalList = list;
     showProject(index);
-    if (!modal.open) modal.showModal();
+    if (!modal.open) { pausePreviews(); modal.showModal(); }
   }
 
-  let mediaToken = 0;
   function showMedia(item, title) {
     dropPlayer();
     media.innerHTML = '';
@@ -623,12 +664,16 @@
         if (token !== mediaToken || !modal.open) return; // the visitor moved on while the player loaded
         player = createPlayer({ src: item.video, poster: item.image || '', title, narrated: !!item.narrated, autoplay: true, rate: item.narrated ? 1 : PREVIEW_RATE, loop: !item.narrated });
         media.append(player.el);
-      }).catch(() => { // fall back to the browser's own player
-        if (token !== mediaToken) return;
-        const v = el('video', { src: item.video, controls: '', autoplay: '', loop: '', playsinline: '' });
-        v.muted = !item.narrated; media.append(v);
+      }).catch(err => { // fall back to the browser's own player
+        console.error('Video player failed', err);
+        if (token !== mediaToken || !modal.open) return;
+        dropPlayer(); media.innerHTML = '';
+        const v = el('video', { src: item.video, controls: '', autoplay: '', loop: item.narrated ? null : '', playsinline: '' });
+        v.muted = !item.narrated;
+        if (!item.narrated) v.addEventListener('loadedmetadata', () => { v.playbackRate = PREVIEW_RATE; }, { once: true });
+        media.append(v);
       });
-    } else {
+    } else if (item.image) {
       media.append(el('img', { src: item.image, alt: title }));
     }
   }
@@ -645,32 +690,32 @@
   function showVersions(item) {
     const box = $('#modalVersions');
     box.innerHTML = '';
-    box.hidden = !item.versions;
-    if (!item.versions) return;
-    const tabs = el('div', { class: 'filters', role: 'tablist', 'aria-label': 'Versions' });
+    box.hidden = !item.versions?.length;
+    if (!item.versions?.length) return;
+    const tabs = el('div', { class: 'filters', role: 'group', 'aria-label': 'Versions' });
     const grid = el('div', { class: 'version-grid' });
     const pick = (v, swapMedia) => {
-      $$('button', tabs).forEach((b, i) => b.setAttribute('aria-selected', String(item.versions[i] === v)));
+      $$('button', tabs).forEach((b, i) => b.setAttribute('aria-pressed', String(item.versions[i] === v)));
       showMeta({ client: item.client, projectDate: v.date, platform: v.platform, stack: v.stack });
       if (swapMedia) { showMedia(v, item.title); modal.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); }
       grid.innerHTML = '';
       if (v.note) grid.append(el('p', { class: 'version-note mono', text: v.note }));
       if (v.intro) grid.append(el('p', { class: 'version-intro', text: v.intro }));
-      if (v.journey) {
-        grid.append(el('h3', { class: 'version-head', text: v.journeyTitle }));
+      if (v.journey?.length) {
+        grid.append(el('h3', { class: 'version-head', text: v.journeyTitle || 'The journey' }));
         grid.append(el('ol', { class: 'journey' }, v.journey.map(j => el('li', {}, [
           el('span', { class: 'mono', text: j.when }), el('h4', { text: j.title }), el('p', { text: j.text })]))));
       }
-      if (v.how) {
-        grid.append(el('h3', { class: 'version-head', text: 'How she works' }));
+      if (v.how?.length) {
+        grid.append(el('h3', { class: 'version-head', text: 'How it works' }));
         v.how.forEach(h => grid.append(el('section', { class: 'version-card' }, [el('h4', { text: h.title }), el('p', { text: h.text })])));
       }
-      grid.append(el('h3', { class: 'version-head', text: 'Everything she can do' }));
-      v.features.forEach(f => grid.append(el('section', { class: 'version-card' }, [
-        el('h4', { text: f.title }), el('ul', {}, f.items.map(t => el('li', { text: t })))])));
+      if (v.features?.length) grid.append(el('h3', { class: 'version-head', text: 'Everything it can do' }));
+      (v.features || []).forEach(f => grid.append(el('section', { class: 'version-card' }, [
+        el('h4', { text: f.title }), el('ul', {}, (f.items || []).map(t => el('li', { text: t })))])));
     };
     item.versions.forEach(v => {
-      const b = el('button', { type: 'button', role: 'tab' }, [document.createTextNode(v.label), el('sup', { text: v.date })]);
+      const b = el('button', { type: 'button' }, [document.createTextNode(v.label || 'Version'), v.date ? el('sup', { text: v.date }) : null]);
       b.addEventListener('click', () => pick(v, true));
       tabs.append(b);
     });
@@ -686,7 +731,7 @@
     $('#modalCount').textContent = `${String(modalIndex + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
     $('#modalPrev').disabled = $('#modalNext').disabled = n < 2;
 
-    showMedia(item.versions ? item.versions[0] : item, item.title);
+    showMedia(item.versions?.length ? item.versions[0] : item, item.title);
 
     $('#modalCat').textContent = labels[item.category] || '';
     $('#modalTitle').textContent = item.title;
@@ -703,7 +748,7 @@
 
     const box = $('#modalLinks');
     box.innerHTML = '';
-    [[item.projectURL, item.projectURLText, 'btn-primary'], [item.projectURL2, item.projectURLText2, 'btn-glass']]
+    [[safeUrl(item.projectURL), item.projectURLText, 'btn-primary'], [safeUrl(item.projectURL2), item.projectURLText2, 'btn-glass']]
       .filter(([url]) => url && url !== '#')
       .forEach(([url, text, cls]) => box.append(el('a', { href: url, target: '_blank', rel: 'noopener', class: `btn ${cls}` },
         [document.createTextNode(text || 'Open'), el('i', { class: 'bi bi-arrow-up-right' })])));
@@ -716,6 +761,7 @@
     const list = $('#timeline');
     const VISIBLE = 3;
     jobs.forEach(job => {
+      job = { ...job, year: String(job.year || '') };
       const tags = [...String(job.year).matchAll(/\(([^)]+)\)/g)].map(m => m[1]);
       const range = String(job.year).replace(/\s*\([^)]*\)/g, '').trim();
       const current = /present/i.test(job.year);
@@ -761,10 +807,10 @@
 
   function renderSkills(skills) {
     const box = $('#skillsList');
-    [...skills].sort((a, b) => b.level - a.level).forEach(s => box.append(
+    [...skills].sort((a, b) => pct(b.level) - pct(a.level)).forEach(s => box.append(
       el('div', { class: 'skill' }, [
-        el('div', { class: 'skill-top' }, [el('span', { text: s.name }), el('span', { text: `${s.level}%` })]),
-        el('div', { class: 'skill-bar' }, el('span', { style: `--w:${s.level}%` }))
+        el('div', { class: 'skill-top' }, [el('span', { text: s.name }), el('span', { text: `${pct(s.level)}%` })]),
+        el('div', { class: 'skill-bar' }, el('span', { style: `--w:${pct(s.level)}%` }))
       ])
     ));
   }
@@ -779,12 +825,12 @@
         el('i', { class: 'bi bi-quote quote-mark', 'aria-hidden': 'true' }),
         bq,
         el('figcaption', {}, [
-          el('img', { src: t.image, alt: '', loading: 'lazy' }),
+          t.image ? el('img', { src: t.image, alt: '', loading: 'lazy' }) : null,
           el('div', {}, [el('strong', { text: t.name }), el('small', { text: t.title })])
         ])
       ]);
       track.append(fig);
-      dots.append(el('button', { type: 'button', role: 'tab', 'aria-label': `Testimonial ${i + 1}`, 'aria-selected': String(i === 0) }));
+      dots.append(el('button', { type: 'button', 'aria-label': `Testimonial ${i + 1}`, 'aria-pressed': String(i === 0) }));
       return { fig, bq };
     });
 
@@ -802,16 +848,20 @@
     const cardWidth = () => (figs[0] ? figs[0].fig.getBoundingClientRect().width + 16 : 1);
     const current = () => Math.round(track.scrollLeft / cardWidth());
     const maxIndex = () => Math.max(0, Math.round((track.scrollWidth - track.clientWidth) / cardWidth()));
-    const goTo = i => {
+    // prev/next wrap around; a dot goes to its own position
+    const goTo = (i, wrap = true) => {
       const last = maxIndex();
-      const target = i > last ? 0 : i < 0 ? last : i;
+      const target = wrap ? (i > last ? 0 : i < 0 ? last : i) : Math.max(0, Math.min(last, i));
       track.scrollTo({ left: target * cardWidth(), behavior: reduceMotion ? 'auto' : 'smooth' });
     };
-    const syncDots = () => $$('button', dots).forEach((d, i) => d.setAttribute('aria-selected', String(i === current())));
+    const syncDots = () => $$('button', dots).forEach((d, i) => d.setAttribute('aria-pressed', String(i === current())));
+    // one dot per scroll position: with 3 quotes on screen, 6 quotes have 4 positions, not 6
+    const fitDots = () => { const last = maxIndex(); $$('button', dots).forEach((d, i) => { d.hidden = i > last; }); dots.hidden = last === 0; syncDots(); };
+    if ('ResizeObserver' in window) new ResizeObserver(fitDots).observe(track); else requestAnimationFrame(fitDots);
     track.addEventListener('scroll', () => requestAnimationFrame(syncDots), { passive: true });
     dots.addEventListener('click', e => {
-      const i = $$('button', dots).indexOf(e.target);
-      if (i >= 0) goTo(i);
+      const i = $$('button', dots).indexOf(e.target.closest('button'));
+      if (i >= 0) goTo(i, false);
     });
     $('#prevQuote').addEventListener('click', () => goTo(current() - 1));
     $('#nextQuote').addEventListener('click', () => goTo(current() + 1));
@@ -858,6 +908,8 @@
 
   form.addEventListener('submit', e => {
     e.preventDefault();
+    // whitespace alone passes `required`: treat it as empty
+    $$('input, textarea', form).forEach(f => f.setCustomValidity(f.required && f.value && !f.value.trim() ? 'Please fill in this field.' : ''));
     if (!form.checkValidity()) { form.reportValidity(); return; }
     if (!window.emailjs) {
       status.className = 'form-status err';
@@ -870,10 +922,10 @@
     status.textContent = 'Sending…';
 
     emailjs.send('service_w8ondbc', 'template_pl80m3p', {
-      name: $('#name-field').value,
-      email: $('#email-field').value,
-      subject: $('#subject-field').value,
-      message: $('#message-field').value
+      name: $('#name-field').value.trim(),
+      email: $('#email-field').value.trim(),
+      subject: $('#subject-field').value.trim(),
+      message: $('#message-field').value.trim()
     }).then(() => {
       status.className = 'form-status ok';
       status.textContent = 'Message sent. I will get back to you soon.';

@@ -1,6 +1,6 @@
 // Sections every mode shows, so each one carries all of data.json: every project (search and filters),
 // the full experience with responsibilities, education, skills, testimonials, and contact with the form.
-import { esc, asset, catLabel } from './data.js';
+import { esc, asset, catLabel, safeUrl } from './data.js';
 
 // Office location now comes from data.json (profile.office, exposed as ctx.office); this is only the fallback
 // for an older data.json, kept exported for anything that still imports it.
@@ -15,7 +15,7 @@ export function renderArchive(el, ctx, cs) {
     <div class="ar-tools">
       <div class="ar-filters" role="group" aria-label="Filter projects">
         <button type="button" data-c="*" aria-pressed="true">All <small>${ctx.projects.length}</small></button>
-        ${cats.map(c => `<button type="button" data-c="${c}" aria-pressed="false">${esc(catLabel(c, 2))} <small>${ctx.projects.filter(p => p.cat === c).length}</small></button>`).join('')}
+        ${cats.map(c => `<button type="button" data-c="${esc(c)}" aria-pressed="false">${esc(catLabel(c, 2))} <small>${ctx.projects.filter(p => p.cat === c).length}</small></button>`).join('')}
       </div>
       <label class="ar-search"><span class="sr">Search projects</span><input type="search" id="arSearch" placeholder="Search by name, tech or text" autocomplete="off"></label>
     </div>
@@ -23,7 +23,7 @@ export function renderArchive(el, ctx, cs) {
     <p class="ar-empty" id="arEmpty" role="status" hidden>No project matches that search.</p>`;
   const grid = el.querySelector('#arGrid');
   grid.innerHTML = ctx.projects.map(p => `
-    <button type="button" class="ar-card" data-slug="${esc(p.slug)}" data-c="${p.cat}">
+    <button type="button" class="ar-card" data-slug="${esc(p.slug)}" data-c="${esc(p.cat)}">
       <span class="ar-media">${p.poster ? `<img src="${esc(p.poster)}" alt="" loading="lazy">` : ''}${p.video ? `<video muted loop playsinline ${p.poster ? 'preload="none"' : 'preload="metadata" class="nop"'} data-src="${esc(p.video)}"></video><i class="ar-play" aria-hidden="true">▶</i>` : ''}<b>${esc(p.catLabel)}</b></span>
       <span class="ar-text"><span class="ar-meta mono">${esc(p.date)}${p.client ? ' · ' + esc(p.client) : ''}</span><strong>${esc(p.title)}</strong><span class="ar-desc">${esc(p.desc)}</span><span class="chips">${chips(p.stack.slice(0, 4))}</span></span>
     </button>`).join('');
@@ -88,8 +88,9 @@ export function renderEducation(el, ctx) {
 
 /* ---------- skills ---------- */
 export function renderSkills(el, ctx) {
-  const s = [...ctx.skills].sort((a, b) => b.level - a.level);
-  el.innerHTML = `<div class="sk">${s.map(k => `<div class="sk-row"><span>${esc(k.name)}</span><span class="sk-bar"><i style="--v:${k.level / 100}"></i></span><span class="mono">${k.level}</span></div>`).join('')}</div>`;
+  const lv = k => Math.max(0, Math.min(100, Number(k.level) || 0)); // a number 0-100, whatever data.json holds
+  const s = [...ctx.skills].sort((a, b) => lv(b) - lv(a));
+  el.innerHTML = `<div class="sk">${s.map(k => `<div class="sk-row"><span>${esc(k.name)}</span><span class="sk-bar"><i style="--v:${lv(k) / 100}"></i></span><span class="mono">${lv(k)}</span></div>`).join('')}</div>`;
   const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { el.querySelector('.sk').classList.add('in'); io.disconnect(); } }), { threshold: .15 });
   io.observe(el);
 }
@@ -100,12 +101,13 @@ export function renderTestimonials(el, ctx) {
     <div class="tm-track" id="tmTrack">${ctx.testimonials.map(t => `
       <figure class="tm">
         <blockquote tabindex="0" data-lenis-prevent aria-label="Recommendation from ${esc(t.name)}">${esc(t.text)}</blockquote>
-        <figcaption><img src="${esc(asset(t.image))}" alt="" loading="lazy"><span><strong>${esc(t.name)}</strong><small>${esc(t.title)}</small></span></figcaption>
+        <figcaption>${t.image ? `<img src="${esc(asset(t.image))}" alt="" loading="lazy">` : ''}<span><strong>${esc(t.name)}</strong><small>${esc(t.title)}</small></span></figcaption>
       </figure>`).join('')}</div>
-    <div class="tm-nav"><button type="button" class="cs-btn round" data-d="-1" aria-label="Previous recommendation">‹</button><button type="button" class="cs-btn round" data-d="1" aria-label="Next recommendation">›</button></div>`;
+    <div class="tm-nav"${ctx.testimonials.length < 2 ? ' hidden' : ''}><button type="button" class="cs-btn round" data-d="-1" aria-label="Previous recommendation">‹</button><button type="button" class="cs-btn round" data-d="1" aria-label="Next recommendation">›</button></div>`;
   const track = el.querySelector('#tmTrack');
   el.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => {
-    const w = track.querySelector('.tm').getBoundingClientRect().width + 18;
+    const card = track.querySelector('.tm'); if (!card) return;
+    const w = card.getBoundingClientRect().width + 18;
     track.scrollBy({ left: +b.dataset.d * w, behavior: 'smooth' });
   }));
 }
@@ -122,11 +124,11 @@ export function renderContact(el, ctx) {
     <div class="ct">
       <div class="ct-copy">
         <ul class="ct-list">
-          <li><span>Email</span><a href="mailto:${esc(ctx.email)}">${esc(ctx.email)}</a></li>
-          ${phone ? `<li><span>Phone</span><a href="tel:+${digits}">${esc(phone)}</a></li><li><span>WhatsApp</span><a href="${esc(wa)}" target="_blank" rel="noopener">Chat on WhatsApp</a></li>` : ''}
+          ${ctx.email ? `<li><span>Email</span><a href="mailto:${esc(ctx.email)}">${esc(ctx.email)}</a></li>` : ''}
+          ${phone ? `<li><span>Phone</span><a href="tel:+${digits}">${esc(phone)}</a></li><li><span>WhatsApp</span><a href="${esc(safeUrl(wa))}" target="_blank" rel="noopener">Chat on WhatsApp</a></li>` : ''}
           ${office ? `<li><span>Office</span><span>${esc(office)}</span></li>` : ''}
         </ul>
-        <div class="ct-links">${links.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join('')}<a href="${esc(ctx.cv)}" target="_blank" rel="noopener">Full CV</a></div>
+        <div class="ct-links">${links.map(l => `<a href="${esc(safeUrl(l.href))}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join('')}${ctx.cv ? `<a href="${esc(safeUrl(ctx.cv))}" target="_blank" rel="noopener">Full CV</a>` : ''}</div>
       </div>
       <form class="ct-form" id="ctForm" novalidate>
         <div class="ct-row"><label>Name<input id="ctName" name="name" required autocomplete="name" placeholder="Your name"></label><label>Email<input id="ctEmail" name="email" type="email" required autocomplete="email" placeholder="you@company.com"></label></div>
@@ -155,7 +157,7 @@ export function renderContact(el, ctx) {
       emailjs.init('JgwpfmPhF5CMdTpy0');
       await emailjs.send('service_w8ondbc', 'template_pl80m3p', Object.fromEntries(F.map(k => [k, form.elements[k].value])));
       status.textContent = 'Thanks! Your message is on its way.'; form.reset();
-    } catch { status.textContent = `Could not send right now. Please email ${ctx.email} directly.`; }
+    } catch { status.textContent = ctx.email ? `Could not send right now. Please email ${ctx.email} directly.` : 'Could not send right now. Please try again later.'; }
     finally { sending = false; submit.disabled = false; }
   });
 }

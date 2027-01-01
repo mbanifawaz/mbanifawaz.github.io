@@ -136,7 +136,14 @@ export function initCase(ctx) {
     if (x === 'next') go(1);
   });
   root.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeRoute();
+    if (e.key === 'Escape') { closeRoute(); return; }
+    if (e.key === 'Tab') { // keep focus inside the dialog (checked first, so it also works from inside the player)
+      const f = [...root.querySelectorAll('button, a[href], input, textarea, select, video[controls], [tabindex]')]
+        .filter(el => el.tabIndex >= 0 && !el.disabled && !el.hidden && el.offsetParent !== null);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { f.at(-1).focus(); e.preventDefault(); }
+      else if (!e.shiftKey && document.activeElement === f.at(-1)) { f[0].focus(); e.preventDefault(); }
+    }
     if (e.target.closest('.vp, input, textarea')) return;
     const tab = e.target.closest('.cs-tabs [role=tab]');
     if (tab && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { // arrows move between version tabs, not projects
@@ -145,13 +152,6 @@ export function initCase(ctx) {
     }
     if (e.key === 'ArrowLeft') go(-1);
     if (e.key === 'ArrowRight') go(1);
-    if (e.key === 'Tab') { // keep focus inside the dialog
-      const f = [...root.querySelectorAll('button, a[href], input, textarea, select, video[controls], [tabindex]')]
-        .filter(el => el.tabIndex >= 0 && !el.disabled && !el.hidden && el.offsetParent !== null);
-      if (!f.length) return;
-      if (e.shiftKey && document.activeElement === f[0]) { f.at(-1).focus(); e.preventDefault(); }
-      else if (!e.shiftKey && document.activeElement === f.at(-1)) { f[0].focus(); e.preventDefault(); }
-    }
   });
 
   // routing

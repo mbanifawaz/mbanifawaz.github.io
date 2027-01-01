@@ -7,7 +7,8 @@ import { soundOn as savedSound, setSound as saveSound, onFirstGesture } from '..
 
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mq = matchMedia('(max-width: 760px)');
+// phones in either orientation (a landscape phone is wide but short): shorter texts, lighter effects
+const mq = matchMedia('(max-width: 760px), (max-height: 520px)');
 let mobile = mq.matches; // the film is rebuilt when this changes (e.g. a phone rotating)
 const FADE = 1.1;
 
@@ -39,7 +40,8 @@ const trim = (t, n = 230) => {
   t = String(t).replace(/\s+/g, ' ').trim();
   if (t.length <= n) return t;
   const cut = t.slice(0, n), dot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '));
-  return dot > n * .5 ? cut.slice(0, dot + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…';
+  const sp = cut.lastIndexOf(' ');
+  return dot > n * .5 ? cut.slice(0, dot + 1) : (sp > 0 ? cut.slice(0, sp) : cut) + '…';
 };
 const pad = n => String(n).padStart(2, '0');
 
@@ -55,7 +57,7 @@ const catName = (p, n = 1) => {
 };
 const LINK_NAMES = { linkedin: 'LinkedIn', github: 'GitHub', youtube: 'YouTube', whatsapp: 'WhatsApp' };
 const isPlaceholder = src => !src || /(^|\/)(empty|placeholder|default|blank)\.[a-z]+$/i.test(src);
-const initials = name => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const initials = name => String(name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const clean = t => String(t ?? '').replace(/\s+/g, ' ').trim();
 // renders `html` in an invisible scene, lets `fn` measure it, then removes it
 const probe = (html, fn) => {
@@ -75,7 +77,8 @@ function fitBlock(box, inner) {
 }
 // splits text into sentences (keeping closing quotes), and a too-long sentence into word runs
 // (only at a space after . ! ?, so "Node.js" or "3.1" stay whole, and never right after "Mr." and the like)
-const sentences = t => clean(t).split(/(?<=[.!?]["'”’)\]]*)\s+/).reduce((out, x) => {
+// (no regex lookbehind: older Safari can't parse one, and a syntax error would stop the whole film)
+const sentences = t => clean(t).replace(/([.!?]["'”’)\]]*)\s+/g, '$1\u0000').split('\u0000').reduce((out, x) => {
   if (out.length && /\b(?:Mr|Mrs|Ms|Dr|Sr|Jr|St|vs|e\.g|i\.e)\.["'”’]?$/i.test(out.at(-1))) out[out.length - 1] += ' ' + x; else out.push(x);
   return out;
 }, []).filter(Boolean);
@@ -88,7 +91,9 @@ function scene({ chapter, minor = false, dur, cls = '', html, bg, glow = false, 
   const cut = !!(bg || glow);
   const el = document.createElement('section');
   el.className = `scene ${cls}`;
-  el.innerHTML = (bg ? `<div class="bg" style="background-image:url('${esc(bg)}')"></div>` : glow ? '<div class="bg bg-glow"></div>' : '') + html;
+  el.innerHTML = (bg ? '<div class="bg"></div>' : glow ? '<div class="bg bg-glow"></div>' : '') + html;
+  // set as a property (a quote in a file name would break a url('...') inside the style attribute)
+  if (bg) el.querySelector('.bg').style.backgroundImage = `url("${String(bg).replace(/["\\\n]/g, encodeURIComponent)}")`;
   stage.append(el);
   const tl = gsap.timeline();
   tl.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: FADE, ease: 'power1.inOut' }, 0);
@@ -183,16 +188,19 @@ function buildFilm() {
     } });
 
   /* ---------- act I: the work ---------- */
-  actCard('I', 'The <em>work</em>', 'The work');
+  const rest = ctx.projects.filter(p => !p.featured);
+  if (ctx.featured.length || rest.length) actCard('I', 'The <em>work</em>', 'The work');
   ctx.featured.forEach((p, i) => {
     const hasVideo = !!p.video;
-    const dur = 8.5;
     // phones get a shorter description; the full story is one tap away in the case study
     const desc = mobile ? trim(p.desc, 110) : clean(p.desc);
+    const hl0 = clean(p.highlights[0]);
+    // long enough to read the description and the caption (about 32 characters a second), never under 8.5 s
+    const dur = Math.max(8.5, 2.6 + (desc.length + hl0.length) / 32);
     const dx = Math.min(160, innerWidth * (innerWidth > innerHeight && innerHeight <= 520 ? .035 : .08)); // sideways drift scales with the screen so the frame never leaves it
-    scene({ chapter: `The work · ${p.title}`, minor: true, dur, bg: p.poster, video: hasVideo, html: `
+    scene({ chapter: `The work · ${p.title}`, minor: true, dur, bg: p.poster, glow: !p.poster, video: hasVideo, html: `
       <div class="pj">
-        <div class="pj-media">${hasVideo ? `<video muted playsinline loop preload="none" tabindex="-1" aria-hidden="true" data-src="${esc(p.video)}" poster="${esc(p.poster)}"></video>` : `<img src="${esc(p.poster)}" alt="">`}</div>
+        <div class="pj-media">${hasVideo ? `<video muted playsinline loop preload="none" tabindex="-1" aria-hidden="true" data-src="${esc(p.video)}"${p.poster ? ` poster="${esc(p.poster)}"` : ''}></video>` : p.poster ? `<img src="${esc(p.poster)}" alt="">` : ''}</div>
         <div class="pj-shade"></div>
         <div class="pj-text">
           <div class="pj-num">MISSION ${pad(i + 1)} / ${pad(ctx.featured.length)} · ${esc(catName(p).toUpperCase())}</div>
@@ -202,7 +210,7 @@ function buildFilm() {
           <button type="button" class="btn pj-open" data-slug="${esc(p.slug)}"><span>Open the case study</span><span aria-hidden="true">→</span></button>
         </div>
       </div>
-      ${p.highlights[0] ? `<p class="sub top">${esc(p.highlights[0])}</p>` : ''}`,
+      ${hl0 ? `<p class="sub top">${esc(hl0)}</p>` : ''}`,
       build: (el, tl) => {
         const m = el.querySelector('.pj-media');
         gsap.set(m, { xPercent: -50, yPercent: -50 });
@@ -211,18 +219,21 @@ function buildFilm() {
         else if (mobile) { // a flat, cheap push instead of the 3D swing
           tl.fromTo(m, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1, ease: 'power1.out' }, .1)
             .fromTo(m, { scale: 1.08 }, { scale: 1, duration: dur, ease: 'sine.out' }, 0);
-        } else tl.fromTo(m, { scale: 1.2, rotationY: -16 * dir, rotationX: 6, x: dx * .75 * dir, autoAlpha: 0 },
-          { scale: .92, rotationY: 8 * dir, rotationX: -2, x: dx * dir, autoAlpha: 1, duration: dur, ease: 'sine.inOut' }, 0);
+        } else { // the 3D swing runs the whole scene, but the frame is fully visible after the first second
+          tl.fromTo(m, { scale: 1.2, rotationY: -16 * dir, rotationX: 6, x: dx * .75 * dir },
+            { scale: .92, rotationY: 8 * dir, rotationX: -2, x: dx * dir, duration: dur, ease: 'sine.inOut' }, 0)
+            .fromTo(m, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: 'power1.out' }, .1);
+        }
         rise(tl, el.querySelector('.pj-num'), 1);
         reveal(tl, el, 1.2);
         rise(tl, [el.querySelector('.pj-desc'), el.querySelector('.pj-stack'), el.querySelector('.pj-open')], 1.8, .15);
-        sub(tl, el, 3.6, 3.6);
+        sub(tl, el, 3.6, dur - 4.9);
       } });
   });
 
   /* montage of everything else; video-only projects show a frame of their clip, loaded just before the montage */
-  const rest = ctx.projects.filter(p => !p.featured);
-  const wallItems = [...rest, ...rest].slice(0, Math.max(36, rest.length));
+  // the wall always has at least 36 tiles (a few projects repeat), so it fills the screen
+  const wallItems = rest.length ? Array.from({ length: Math.max(36, rest.length) }, (_, k) => rest[k % rest.length]) : [];
   // images and clip frames load only shortly before the montage (see sync); repeat tiles on phones skip the clip
   // and keep the styled title card, so a phone fetches each clip once at most
   const tile = (p, n) => {
@@ -231,6 +242,7 @@ function buildFilm() {
     return `<figure${p.poster ? '' : ' class="ph"'}>${still}<figcaption>${esc(p.title)}</figcaption></figure>`;
   };
   const cats = [...new Set(rest.map(p => p.catLabel))].map(c => { const list = rest.filter(p => p.catLabel === c); return `${list.length} ${esc(catName(list[0], list.length))}`; });
+  if (rest.length) {
   const wallEl = scene({ dur: 11, html: `
     <div class="wall">${wallItems.map(tile).join('')}</div>
     <div class="montage-title"><div><h3 class="huge">${lines([`And ${rest.length} <em>more.</em>`])}</h3>
@@ -252,10 +264,11 @@ function buildFilm() {
       rise(tl, el.querySelectorAll('.montage-title .eyebrow'), 2.3, .5);
     } });
   scenes.at(-1).stills = [...wallEl.querySelectorAll('.wall [data-src]')];
+  }
 
   /* ---------- act II: career ---------- */
   // each role shows as many responsibilities as fit the frame; the credits list every one of them
-  actCard('II', 'The <em>path</em>', 'The path');
+  if (ctx.experience.length || ctx.education.length) actCard('II', 'The <em>path</em>', 'The path');
   ctx.experience.forEach((e, i) => {
     const budget = mobile ? 420 : 900, maxPts = mobile ? 3 : 5;
     let pts = []; let chars = 0;
@@ -295,7 +308,7 @@ function buildFilm() {
       } });
   });
   // education in full: years, degree, school and the grades / school list behind each
-  scene({ chapter: 'The path · Education', minor: true, dur: 10, html: `
+  if (ctx.education.length) scene({ chapter: 'The path · Education', minor: true, dur: 10, html: `
     <div class="center"><div class="edu-wrap">
       <div class="eyebrow">Education</div>
       <div class="edu-film">${ctx.education.map(e => `<div><span class="mono">${esc(e.year)}</span><h4>${esc(e.degree)}</h4><p>${esc(e.institution)}</p>${e.description ? `<p class="edu-d">${esc(String(e.description).trim())}</p>` : ''}</div>`).join('')}</div>
@@ -306,8 +319,8 @@ function buildFilm() {
     } });
 
   /* ---------- act III: skills ---------- */
-  actCard('III', 'The <em>toolbox</em>', 'The toolbox');
-  {
+  if (ctx.skills.length) {
+    actCard('III', 'The <em>toolbox</em>', 'The toolbox');
     // every skill with its level: size and brightness follow the level, the number sits beside the name.
     // The words flow and wrap (no free placement, so nothing overlaps), and the whole cloud scales to fit.
     const sk = [...ctx.skills].sort((a, b) => b.level - a.level);
@@ -315,11 +328,12 @@ function buildFilm() {
     const word = s => {
       const m = String(s.name).match(/^(.*?)\s*(\(.*\))$/);
       const name = m ? `${esc(m[1])} <small>${esc(m[2])}</small>` : esc(s.name);
-      const f = (.75 + Math.pow(s.level / 100, 3) * 1.9).toFixed(2);
-      return `<span style="--f:${f};color:rgba(255,255,255,${(.5 + s.level / 200).toFixed(2)})">${name}<sup>${s.level}</sup></span>`;
+      const lv = Math.max(0, Math.min(100, Number(s.level) || 0));
+      const f = (.75 + Math.pow(lv / 100, 3) * 1.9).toFixed(2);
+      return `<span style="--f:${f};color:rgba(255,255,255,${(.5 + lv / 200).toFixed(2)})">${name}<sup>${esc(s.level)}</sup></span>`;
     };
     scene({ dur: 12, html: `<div class="cloud"><div class="cloud-in">${order.map(k => word(sk[k])).join('')}</div></div>
-      <p class="sub">${sk.length} tools, from ${esc(sk[0].name)} at ${sk[0].level} down to ${esc(sk.at(-1).name)} at ${sk.at(-1).level}.</p>`,
+      <p class="sub">${sk.length} tools, from ${esc(sk[0].name)} at ${esc(sk[0].level)} down to ${esc(sk.at(-1).name)} at ${esc(sk.at(-1).level)}.</p>`,
       build: (el, tl, dur) => {
         const box = el.querySelector('.cloud'), inner = el.querySelector('.cloud-in');
         const fit = () => {
@@ -342,7 +356,7 @@ function buildFilm() {
   }
 
   /* ---------- act IV: the people (the score dips under every quote) ---------- */
-  actCard('IV', 'The <em>people</em>', 'The people');
+  if (ctx.testimonials.length) actCard('IV', 'The <em>people</em>', 'The people');
   // Every recommendation is shown in full. A short one is a single big quote; a long one is split at sentence
   // ends into pages that each fit the screen, and the scene runs as long as it takes to read them (QUOTE_CPS).
   const QUOTE_CPS = 19;
@@ -351,11 +365,12 @@ function buildFilm() {
     const ph = isPlaceholder(t.image); // no real photo: a gradient backdrop and an initials avatar instead
     const img = asset(t.image);
     const who = `<div class="who">${ph ? `<span class="avatar" aria-hidden="true">${esc(initials(t.name))}</span>` : `<img src="${esc(img)}" alt="">`}<span><strong>${esc(t.name)}</strong><small>${esc(t.title)}</small></span></div>`;
-    const shell = (body, n) => `<div class="quote${n > 1 ? ' long' : ''}"><div class="quote-in"><blockquote>${body}</blockquote>${who}${n > 1 ? `<div class="q-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</div>` : ''}</div></div>`;
-    const pages = probe(shell('<p class="qp"></p>', 1), el => {
+    const shell = (body, n, long = n > 1) => `<div class="quote${long ? ' long' : ''}"><div class="quote-in"><blockquote>${body}</blockquote>${who}${n > 1 ? `<div class="q-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</div>` : ''}</div></div>`;
+    // `long`: measured at the smaller type, so it must be shown at that size too (even as a single page)
+    const { pages, long } = probe(shell('<p class="qp"></p>', 1), el => {
       const q = el.querySelector('.quote'), p = el.querySelector('.qp');
       const fits = txt => { p.textContent = txt; return q.scrollHeight <= q.clientHeight + 1; };
-      if (full.length <= (mobile ? 240 : 340) && fits(full)) return [full];
+      if (full.length <= (mobile ? 240 : 340) && fits(full)) return { pages: [full], long: false };
       q.classList.add('long'); // smaller type, page dots
       el.querySelector('.quote-in').insertAdjacentHTML('beforeend', '<div class="q-dots"><i></i></div>');
       const max = mobile ? 260 : 440;
@@ -371,13 +386,13 @@ function buildFilm() {
         if (!cur || ok(nx)) cur = nx; else { out.push(cur); cur = u; }
       }
       if (cur) out.push(cur);
-      return out;
+      return { pages: out, long: true };
     });
     const T0 = .4, pd = pages.map(x => Math.max(4, x.length / QUOTE_CPS + 1.2));
     const starts = pd.map((_, k) => T0 + pd.slice(0, k).reduce((a, b) => a + b, 0));
     const dur = Math.max(6, starts.at(-1) + pd.at(-1) + .9);
-    scene({ chapter: `The people · ${t.name}`, minor: true, dur, bg: ph ? '' : img, glow: ph, duck: true,
-      html: shell(pages.map(x => `<p class="qp">${esc(x)}</p>`).join(''), pages.length),
+    scene({ chapter: `The people · ${clean(t.name) || 'A recommendation'}`, minor: true, dur, bg: ph ? '' : img, glow: ph, duck: true,
+      html: shell(pages.map(x => `<p class="qp">${esc(x)}</p>`).join(''), pages.length, long),
       build: (el, tl) => {
         const q = el.querySelector('blockquote'), ps = el.querySelectorAll('.qp'), dots = el.querySelectorAll('.q-dots i');
         if (reduce) tl.fromTo(q, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: 'power1.out' }, T0);
@@ -411,9 +426,9 @@ function buildFilm() {
         ${e.points.length ? `<ul>${e.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>`).join('')}
       <h4>Education</h4>${ctx.education.map(e => `<div class="c-edu"><p>${esc(e.degree)}<small>${esc(e.institution)}${e.year ? ', ' + esc(e.year) : ''}</small></p>${e.description ? `<span class="c-desc">${esc(String(e.description).trim())}</span>` : ''}</div>`).join('')}
       <h4>With thanks to</h4>${ctx.testimonials.map(t => `<p>${esc(t.name)}<small>${esc(t.title)}</small></p>`).join('')}
-      <h4>Tools</h4><p class="c-tools">${[...ctx.skills].sort((a, b) => b.level - a.level).map(s => `<span>${esc(s.name)} <b>${s.level}</b></span>`).join(' · ')}</p>
+      <h4>Tools</h4><p class="c-tools">${[...ctx.skills].sort((a, b) => b.level - a.level).map(s => `<span>${esc(s.name)} <b>${esc(s.level)}</b></span>`).join(' · ')}</p>
       <h4>Find me</h4><p class="c-find">${findMe.map(esc).join(' · ')}</p><p class="c-find">${ctx.links.map(l => esc(LINK_NAMES[String(l.name).toLowerCase()] || l.name)).join(' · ')} ${ctx.cv ? ` · Full CV at ${esc(String(ctx.cv).replace(/^https?:\/\//, ''))}` : ''}</p>
-      <h4>Made with</h4><p>three.js · GSAP · Lenis · plain HTML, CSS and JavaScript</p>
+      <h4>Made with</h4><p>GSAP · plain HTML, CSS and JavaScript</p>
       <p style="margin-top:80px" class="serif"><em>Filmed in ${esc(pf.city || pf.location || 'one take')}</em></p></div>`;
     // The roll is timed block by block: names pass at the base pace (a screen every 10 s), and blocks with
     // running text (responsibilities, descriptions) slow it down to CREDITS_CPS so they can be read.
@@ -497,7 +512,10 @@ function startMusic() {
     hint.classList.remove('on');
     if (wantMusic()) fadeMusic(vol(), 1.5); // paused or muted while play() was pending: stay silent
     else fadeMusic(0, .3, () => { if (!wantMusic()) music.pause(); });
-  }).catch(() => {
+  }).catch(err => {
+    // only a browser autoplay block waits for a tap; an interrupted play() (AbortError) or a missing or
+    // broken file must not leave a "tap for sound" hint that no tap can ever satisfy
+    if (err?.name !== 'NotAllowedError') return;
     if (gestureOff) return; // already waiting for a tap
     hint.classList.add('on');
     gestureOff = onFirstGesture(() => {
@@ -561,12 +579,19 @@ function sync(force) {
   const t = master.time();
   for (const s of scenes) {
     const near = t > s.start - 14 && t < s.start + s.dur;
+    // well past (or well before) a scene, its clips are unloaded again: a phone shouldn't hold a dozen decoders
+    const far = t < s.start - 20 || t > s.start + s.dur + 6;
+    if (s.stills && s.stillsOn && far) {
+      s.stillsOn = false;
+      s.stills.forEach(m => { if (m.tagName === 'VIDEO') { m.removeAttribute('src'); m.load(); } });
+    }
     if (s.stills && !s.stillsOn && near) {
       s.stillsOn = true;
       s.stills.forEach(m => { if (m.tagName === 'VIDEO') m.preload = 'metadata'; m.src = m.dataset.src; });
     }
     const v = s.v;
     if (!v) continue;
+    if (far) { if (v.getAttribute('src')) { v.pause(); v.removeAttribute('src'); v.load(); s.synced = false; } continue; }
     if (!v.getAttribute('src') && near) { v.preload = 'auto'; v.src = v.dataset.src; }
     const on = t >= s.start && t < s.start + s.dur;
     if (!on) { if (!v.paused) v.pause(); s.synced = false; continue; }
@@ -576,24 +601,25 @@ function sync(force) {
       // correct on a jump, on the first frame we can, and when playback drifts (e.g. after buffering)
       if (force || !s.synced || Math.abs(v.currentTime - want) > 2) { if (Math.abs(v.currentTime - want) > .3) v.currentTime = want; s.synced = true; }
     }
-    if (playing) { if (v.paused) v.play().catch(() => {}); }
+    // a refused play() (e.g. a phone's power saver) is retried every 2 s, not on every frame
+    if (playing) { if (v.paused && performance.now() - (s.vTry || 0) > 2000) { s.vTry = performance.now(); v.play().then(() => { s.vTry = 0; }, () => {}); } }
     else if (!v.paused) v.pause();
   }
 }
-const track = $('#track');
+const track = $('#track'), prog = $('#prog'), timeEl = $('#time'), chapterEl = $('#chapter');
 let lastSec = -1;
 gsap.ticker.add(() => {
   if (!total) return;
   sync(false);
   const t = master.time();
-  $('#prog').style.transform = `scaleX(${t / total})`;
+  prog.style.transform = `scaleX(${t / total})`;
   const sec = Math.floor(t);
   if (sec !== lastSec) {
     lastSec = sec;
-    $('#time').textContent = `${fmt(t)} / ${fmt(total)}`;
+    timeEl.textContent = `${fmt(t)} / ${fmt(total)}`;
     track.setAttribute('aria-valuenow', Math.round((t / total) * 100));
     track.setAttribute('aria-valuetext', `${fmt(t)} of ${fmt(total)}, ${chapters[chapterAt(t)]?.name || ''}`);
-    $('#chapter').textContent = chapters[chapterAt(t)]?.name || '';
+    chapterEl.textContent = chapters[chapterAt(t)]?.name || '';
   }
   // duck the score under the testimonials, and bring it back after
   const d = scenes.some(s => s.duck && t >= s.start + .4 && t < s.start + s.dur - .4);
@@ -672,8 +698,9 @@ function rebuild() {
   });
   gsap.set(['#leak', '#flash'], { autoAlpha: 0 });
   buildFilm();
-  // land in the same chapter, the same distance into it (chapter times move when scene lengths change)
-  const k2 = Math.max(0, chapters.findIndex(c => c.name === name));
+  // land in the same chapter, the same distance into it (chapter times move when scene lengths change).
+  // Chapters come from the data only, so the same index is the same chapter; names can repeat (two roles at one company)
+  const k2 = Math.max(0, chapters[k]?.name === name ? k : chapters.findIndex(c => c.name === name));
   const from = chapters[k2]?.t || 0, to = chapters[k2 + 1]?.t ?? total;
   master.seek(Math.max(0, Math.min(from + off, to - .05, total)), true);
   lastSec = -1;

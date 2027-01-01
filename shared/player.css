@@ -36,3 +36,5 @@
 .cs-media .vp { max-height: calc(100svh - 110px); }
 @media (max-width: 560px) { .vp-b[data-a=back], .vp-b[data-a=fwd], .vp-vol input { display: none; } .vp-time { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .vp-spin { animation: none; } }
+/* a taller hit area for the seek bar on touch screens (the rail itself stays thin) */
+@media (pointer: coarse) { .vp-track { height: 28px; } .vp-tip { bottom: 28px; } }

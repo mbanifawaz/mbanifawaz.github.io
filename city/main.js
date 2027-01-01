@@ -20,6 +20,13 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// If anything below fails (data fetch, a shader, a CDN script), never leave the visitor stuck behind the loader.
+const unstick = () => { if (!document.body.classList.contains('loading')) return; $('#loader')?.remove(); document.body.classList.remove('loading'); try { if (!cs.isOpen) lenis?.start(); } catch {} }; // (lenis/cs may not exist yet)
+addEventListener('error', unstick);
+addEventListener('unhandledrejection', unstick);
+// only http(s), mailto, tel and relative links from data.json reach an href (no javascript: URLs)
+const safeUrl = u => { const s = String(u ?? '').trim(); return !s || /^(https?:|mailto:|tel:|\/|\.|#)/i.test(s) || !/^[a-z][a-z0-9+.-]*:/i.test(s) ? s || '#' : '#'; };
+
 /* ---------------- data + DOM sections ---------------- */
 const ctx = await loadData();
 const P = ctx.profile || {};
@@ -48,13 +55,15 @@ const setText = (sel, v) => { const el = $(sel); if (el && v != null && String(v
   setText('#contactNote', P.contactNote);
 }
 const cs = initCase(ctx);
-const F = ctx.featured;
+// Mission Row has room for 14 billboards between the Promenade and the Stats Tower; the rest live in The Grid.
+const MAX_BOARDS = 14;
+const F = ctx.featured.slice(0, MAX_BOARDS);
 const years = C.years ?? ctx.years;
 
 $('#year').textContent = new Date().getFullYear();
-$('#cvLink').href = P.cv || ctx.cv || '#';
+$('#cvLink').href = safeUrl(P.cv || ctx.cv);
 $('#hudXp').textContent = years;
-$('#hudMissions').textContent = C.featured ?? F.length;
+$('#hudMissions').textContent = F.length;
 $('#hudProjects').textContent = C.projects ?? ctx.projects.length;
 $('#facts').innerHTML = [
   [years + '+', 'years shipping software'],
@@ -65,7 +74,7 @@ $('#facts').innerHTML = [
 $('#impact').innerHTML = [
   [years + '+', 'Years of XP'],
   [C.projects ?? ctx.projects.length, 'Projects built'],
-  [C.featured ?? F.length, 'Featured missions'],
+  [F.length, 'Featured missions'],
   [C.skills ?? ctx.skills.length, 'Skills and tools'],
 ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 renderSkills($('#skills'), ctx);
@@ -77,12 +86,34 @@ renderContact($('#contactBox'), ctx);
 
 // Mission Row is a sticky stage: one screen of scroll per featured project.
 const missionsEl = $('#missions');
+// no featured projects: Mission Row drops out of the tour entirely (The Grid still lists everything)
+if (!F.length) { missionsEl.hidden = true; delete missionsEl.dataset.name; }
 missionsEl.style.height = `calc(100svh + ${F.length * (MOBILE ? 70 : 85)}svh)`;
 $('#mDots').innerHTML = F.map((p, i) => `<button type="button" aria-label="Mission ${i + 1}: ${esc(p.title)}" data-i="${i}"></button>`).join('');
+// district numbers in the panel kickers follow the districts actually shown
+const renumber = () => $$('main > [data-name]').filter(el => !el.hidden).forEach((el, i) => { const k = el.querySelector('.kicker'); if (k) k.textContent = k.textContent.replace(/^District \d+/, `District ${i + 1}`); });
+renumber();
 
 /* ---------------- renderer ---------------- */
 const canvas = $('#gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+// No WebGL (old device, blocked GPU, too many contexts): keep the page as a plain scrolling site and stop here.
+const hasGL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; } })();
+let renderer = null;
+if (hasGL) try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' }); } catch { renderer = null; }
+if (!renderer) {
+  document.body.classList.add('nogl');
+  canvas.remove(); $('.map')?.remove(); $('#mapMenu')?.remove(); $('.hud')?.remove();
+  missionsEl.hidden = true; renumber(); // one card at a time needs the 3D scroll; every project is in The Grid below
+  $('#districtLinks').innerHTML = $$('main > [data-name]').filter(el => el.id !== 'hero' && !el.hidden)
+    .map(el => `<li><button type="button" data-go="${el.id}">${esc(el.dataset.name)}</button></li>`).join('');
+  document.addEventListener('click', e => {
+    const go = e.target.closest('[data-go]'); if (!go) return;
+    const el = document.getElementById(go.dataset.go === 'missions' ? 'archive' : go.dataset.go); if (!el) return;
+    e.preventDefault(); el.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' }); el.focus({ preventScroll: true });
+  });
+  $('#loader')?.remove(); document.body.classList.remove('loading');
+  await new Promise(() => {}); // halt this module quietly; the DOM sections above are already rendered
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.25 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -122,6 +153,7 @@ function wrapLines(g, text, maxW, maxLines) {
     if (g.measureText(next).width <= maxW || !line) line = next; else { lines.push(line); line = w; }
   }
   if (line) lines.push(line);
+  lines.forEach((l, k) => { lines[k] = ellipsize(g, l, maxW); }); // one unbroken word wider than the sign
   if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = ellipsize(g, lines[maxLines - 1] + '…', maxW); }
   return lines;
 }
@@ -162,7 +194,8 @@ const NEON = NEON_HEX.map(c => new THREE.Color(c).multiplyScalar(MOBILE ? 1.6 : 
 /* ---------------- city layout ---------------- */
 // The avenue runs along -z toward the sun. Ocean and beach lie to the west (x < -26).
 const ROAD_W = 16, CITY_LEN = 1250, Z0 = 60;
-const MISSION_Z = -230, MISSION_GAP = 46;
+// billboards close up when there are many, so the last one still stands before the Stats Tower
+const MISSION_Z = -230, MISSION_GAP = F.length > 1 ? clamp(390 / (F.length - 1), 30, 46) : 46;
 const BW = 16, BH = 9; // billboard screen size
 const BOARDS = F.map((_, i) => { const side = i % 2 ? 1 : -1; return { side, x: side * (ROAD_W / 2 + 11), z: MISSION_Z - i * MISSION_GAP, ry: -side * .55 }; });
 const STATS = { x: -ROAD_W / 2 - 14, z: -735, ry: .6, gap: 3.4 };
@@ -424,22 +457,50 @@ for (let i = 0; i < lampN; i++) {
 }
 scene.add(poles, heads);
 
-/* palms on the beach side and along the median of the promenade */
+/* palms on the beach side and along the median of the promenade.
+   One shared, vertex-coloured geometry: a gently curving trunk and a crown of arched, drooping, V-folded fronds
+   that go from deep teal at the crown to a lighter, sun-caught tip, so they read as palms rather than black spikes. */
 function palmGeometry() {
-  const trunk = [];
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.CylinderGeometry(.22 - i * .02, .26 - i * .02, 1.6, 6);
+  const TRUNK_A = new THREE.Color('#2a1a2c'), TRUNK_B = new THREE.Color('#3a2434');
+  const paint = (g, fn) => {
+    g.deleteAttribute('normal'); g.deleteAttribute('uv');
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { fn(c, pos.getY(i), i); c.toArray(col, i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  };
+  const parts = [];
+  for (let i = 0; i < 6; i++) { // trunk: stacked, slowly bending segments with alternating ring shades
+    const g = new THREE.CylinderGeometry(.2 - i * .018, .25 - i * .018, 1.62, 6);
     g.translate(Math.pow(i / 5, 2) * 1.4, 0.8 + i * 1.55, 0);
-    trunk.push(g);
+    parts.push(paint(g, c => c.copy(i % 2 ? TRUNK_B : TRUNK_A)));
   }
-  const leaves = [];
-  for (let k = 0; k < 7; k++) {
-    const g = new THREE.ConeGeometry(.5, 4.2, 4, 1).scale(1, 1, .18);
-    g.rotateZ(-Math.PI / 2 + .35).translate(2.0, 0, 0).rotateY(k / 7 * Math.PI * 2);
-    g.translate(1.4, 9.7, 0);
-    leaves.push(g);
+  const BASE = new THREE.Color('#0c2427'), MID = new THREE.Color('#15443f'), TIP = new THREE.Color('#3f7f6c');
+  const CROWN = new THREE.Vector3(1.42, 9.45, 0), SEG = 7, FRONDS = 11;
+  for (let k = 0; k < FRONDS; k++) {
+    const len = (k % 2 ? 3.9 : 4.7) * (.92 + ((k * 37) % 10) / 60);
+    const lift = k % 3 === 0 ? .62 : .42;           // some fronds rise higher before they droop
+    const pos = [], idx = [], cols = [];
+    for (let j = 0; j <= SEG; j++) {
+      const t = j / SEG;
+      const x = len * t, y = len * (lift * t - .78 * t * t);
+      const w = .62 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.08)), .7) * (1 - .25 * t) + .02;
+      const fold = w * .42;                          // V-fold: edges hang below the midrib
+      pos.push(x, y - fold, -w, x, y, 0, x, y - fold, w);
+      const c = new THREE.Color().copy(t < .5 ? BASE : MID).lerp(t < .5 ? MID : TIP, t < .5 ? t * 2 : (t - .5) * 2);
+      const edge = c.clone().lerp(TIP, .25);       // a faint rim on the leaf edges
+      cols.push(...edge.toArray(), ...c.toArray(), ...edge.toArray());
+      if (j < SEG) { const o = j * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.setIndex(idx);
+    g.rotateZ(-.1 + ((k * 53) % 7) / 40).rotateY(k / FRONDS * Math.PI * 2 + (k % 2) * .18);
+    g.translate(CROWN.x, CROWN.y, CROWN.z);
+    parts.push(g);
   }
-  return mergeGeometries([...trunk, ...leaves]);
+  return mergeGeometries(parts);
 }
 const palmSpots = [];
 for (let z = Z0; z > Z0 - CITY_LEN; z -= MOBILE ? 26 : 16) {
@@ -448,14 +509,16 @@ for (let z = Z0; z > Z0 - CITY_LEN; z -= MOBILE ? 26 : 16) {
   if (rnd() < .6) palmSpots.push([-22 - rnd() * 6, z + rnd() * 8]);
 }
 // the low stretches of the flight (hero to Promenade, the beach finale) pass right over the palm rows: keep their crowns clear
-for (let k = palmSpots.length - 1; k >= 0; k--) { const [x, z] = palmSpots[k]; if (PATH.some(p => p.y < 17 && Math.hypot(p.x - x, p.z - z) < 8)) palmSpots.splice(k, 1); }
-const palms = new THREE.InstancedMesh(palmGeometry(), new THREE.MeshBasicMaterial({ color: '#12081c' }), palmSpots.length);
+for (let k = palmSpots.length - 1; k >= 0; k--) { const [x, z] = palmSpots[k]; if (PATH.some(p => p.y < 17 && Math.hypot(p.x - x, p.z - z) < 9)) palmSpots.splice(k, 1); }
+const palms = new THREE.InstancedMesh(palmGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), palmSpots.length);
 const q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+const pc = new THREE.Color();
 const Y_AXIS = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 palmSpots.forEach(([x, z], i) => {
   const s = .85 + rnd() * .45;
   q.setFromAxisAngle(Y_AXIS, rnd() * Math.PI * 2);
   palms.setMatrixAt(i, m4.compose(pv.set(x, 0, z), q, sv.set(s, s, s)));
+  palms.setColorAt(i, pc.setScalar(.8 + rnd() * .4)); // a little shade variation from tree to tree
 });
 scene.add(palms);
 
@@ -497,7 +560,7 @@ const boardLabels = makeAtlas(F.length, 512, 64, (g, i, w, h) => {
   g.font = `500 24px ${FONT_M}`; const tw = g.measureText(tag).width;
   neonText(g, tag, 16, h / 2 + 2, NEON_HEX[i % 4], 10);
   g.font = `600 26px ${FONT_S}`; g.fillStyle = '#f3e8f7';
-  g.fillText(ellipsize(g, '· ' + F[i].title, w - tw - 44), tw + 26, h / 2 + 2);
+  g.fillText(ellipsize(g, '· ' + (F[i].title || ''), w - tw - 44), tw + 26, h / 2 + 2);
 });
 BOARDS.forEach((b, i) => {
   const p = F[i];
@@ -556,23 +619,25 @@ const scan = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.ShaderMat
 scan.position.set(0, 11, .03);
 
 /* Stats Tower: five neon bars sized by the top five skill levels, with the skill names lit up the front */
-const topSkills = [...ctx.skills].sort((a, b) => b.level - a.level).slice(0, 5);
+const topSkills = ctx.skills.filter(s => s && s.name).sort((a, b) => (+b.level || 0) - (+a.level || 0)).slice(0, 5);
 const barH = topSkills.map(s => 6 + clamp(+s.level || 0, 0, 100) * .26);
 const statsTower = new THREE.Group();
 const statsMat = glowMat(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
 if (topSkills.length) {
   statsTower.add(new THREE.Mesh(mergeGeometries(barH.map((h, i) => colorize(new THREE.BoxGeometry(2.2, h, 2.2).translate(i * STATS.gap, h / 2, 0), NEON[i % 4]))), statsMat));
   const PW = topSkills.length * STATS.gap, PH = Math.max(...barH) + 3.2;
-  const label = makeAtlas(1, 512, Math.min(1024, Math.round(512 * PH / PW)), (g, _, w, h) => {
+  // keep the canvas the plane's shape (same px per unit both ways) so one or two skills don't stretch the text
+  const label = makeAtlas(1, Math.round(Math.min(512, 1024 * PW / PH)), Math.round(Math.min(1024, 512 * PH / PW)), (g, _, w, h) => {
     const col = w / topSkills.length, px = h / PH;
     topSkills.forEach((s, i) => {
       const cx = (i + .5) * col, top = h - barH[i] * px, c = NEON_HEX[i % 4];
       g.fillStyle = 'rgba(10,5,20,.82)'; roundRect(g, cx - 24, top + 1.2 * px, 48, (barH[i] - 2.4) * px, 10); g.fill();
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `400 24px ${FONT_D}`; neonText(g, String(s.level), cx, top - 1.4 * px, c, 12);
+      g.font = `400 24px ${FONT_D}`; neonText(g, String(s.level ?? ''), cx, top - 1.4 * px, c, 12);
       g.save(); g.translate(cx, top + barH[i] * px / 2); g.rotate(-Math.PI / 2);
-      fitFont(g, s.name.toUpperCase(), 400, 34, FONT_D, (barH[i] - 5) * px);
-      neonText(g, s.name.toUpperCase(), 0, 2, c, 12);
+      const nm = String(s.name).toUpperCase();
+      fitFont(g, nm, 400, 34, FONT_D, (barH[i] - 5) * px);
+      neonText(g, ellipsize(g, nm, (barH[i] - 4) * px), 0, 2, c, 12);
       g.restore();
     });
   });
@@ -592,9 +657,10 @@ if (roleLots.length) {
     g.strokeStyle = c; g.lineWidth = 4; g.shadowColor = c; g.shadowBlur = 12; roundRect(g, 10, 10, w - 20, h - 20, 18); g.stroke(); g.shadowBlur = 0;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const name = String(r.companyShort || r.company).toUpperCase();
-    fitFont(g, name, 400, 56, FONT_D, w - 60); neonText(g, name, w / 2, 70, c, 16);
-    if (fitFont(g, r.title, 500, 21, FONT_M, w - 60) < 15) g.font = `500 15px ${FONT_M}`;
-    g.fillStyle = '#eadcf2'; g.fillText(ellipsize(g, r.title, w - 60), w / 2, 118);
+    fitFont(g, name, 400, 56, FONT_D, w - 60); neonText(g, ellipsize(g, name, w - 60), w / 2, 70, c, 16);
+    const title = String(r.title || '');
+    if (fitFont(g, title, 500, 21, FONT_M, w - 60) < 15) g.font = `500 15px ${FONT_M}`;
+    g.fillStyle = '#eadcf2'; g.fillText(ellipsize(g, title, w - 60), w / 2, 118);
     g.font = `500 17px ${FONT_M}`; g.fillStyle = '#b9a6c8'; g.fillText(ellipsize(g, String(r.when || '').replace(/\s*\(.*$/, ''), w - 60), w / 2, 146);
   });
   const geo = roleLots.map((t, k) => atlasPlane(t.w * .94, t.w * .94 * 176 / 512, roleAtlas.uv(k)).translate(t.x, t.h - 3.4, t.z + t.d / 2 + .06));
@@ -614,7 +680,7 @@ const excerpt = text => {
   const best = ok.find(x => LEAD.test(x)) || ok[0] || parts[0] || '';
   return best.length > 92 ? best.slice(0, 90).replace(/\s+\S*$/, '') + '…' : best;
 };
-const quotes = ctx.testimonials.slice(0, MOBILE ? 4 : 6).map(t => ({ text: excerpt(t.text), name: t.name }));
+const quotes = ctx.testimonials.filter(t => t && String(t.text || '').trim()).slice(0, MOBILE ? 4 : 6).map(t => ({ text: excerpt(t.text), name: String(t.name || '') }));
 const roofLots = [];
 {
   const cand = lots.filter(l => !l.role && l.x > 12 && l.x < 62 && l.z < -925 && l.z > -1080 && l.h < 66);
@@ -634,7 +700,7 @@ if (roofLots.length) {
     g.font = `400 46px ${FONT_D}`; neonText(g, '“', 24, 58, c, 10);
     g.font = `600 25px ${FONT_S}`; g.fillStyle = '#f5ecf8';
     wrapLines(g, qd.text, w - 92, 3).forEach((line, n) => g.fillText(line, 64, 46 + n * 32));
-    g.font = `500 19px ${FONT_M}`; neonText(g, '— ' + qd.name, 64, h - 22, c, 8);
+    g.font = `500 19px ${FONT_M}`; if (qd.name) neonText(g, ellipsize(g, '— ' + qd.name, w - 84), 64, h - 22, c, 8);
   });
   const signGeo = [], backGeo = [], e = new THREE.Euler(), mm = new THREE.Matrix4();
   roofLots.forEach((l, k) => {
@@ -727,7 +793,7 @@ if (!MOBILE) {
 }
 
 /* ---------------- HUD ---------------- */
-const districts = $$('main > [data-name]').map((el, i) => ({ id: el.id, name: el.dataset.name, el, n: i + 1 }));
+const districts = $$('main > [data-name]').filter(el => !el.hidden).map((el, i) => ({ id: el.id, name: el.dataset.name, el, n: i + 1 }));
 districts.forEach(d => d.el.setAttribute('tabindex', '-1'));
 $('#districtLinks').innerHTML = districts.slice(1).map(d => `<li><button type="button" data-go="${d.id}">${esc(d.name)}</button></li>`).join('');
 $('#mapMenuList').innerHTML = districts.map(d => `<li><button type="button" data-go="${d.id}"><span class="mono">${String(d.n).padStart(2, '0')}</span>${esc(d.name)}</button></li>`).join('');
@@ -818,14 +884,14 @@ document.addEventListener('click', e => { if (!mapMenu.hidden && (e.target.close
 let mission = -1, announceMission = -1;
 const mLive = $('#mLive');
 function setMission(i) {
-  if (i === mission) return; mission = i;
   const p = F[i];
+  if (i === mission || !p) return; mission = i;
   $('#mNo').textContent = `Mission ${num(i)} / ${num(F.length - 1)} · ${p.catLabel}${p.date ? ' · ' + p.date : ''}`;
-  $('#mTitle').textContent = p.title;
-  $('#mDesc').textContent = p.desc;
+  $('#mTitle').textContent = p.title || '';
+  $('#mDesc').textContent = p.desc; $('#mDesc').hidden = !p.desc;
   $('#mStack').innerHTML = p.stack.slice(0, MOBILE ? 4 : 7).map(s => `<span>${esc(s)}</span>`).join('');
   const l = p.links[0];
-  $('#mLink').hidden = !l; if (l) { $('#mLink').href = l.url; $('#mLink span').textContent = l.text; }
+  $('#mLink').hidden = !l; if (l) { $('#mLink').href = safeUrl(l.url); $('#mLink span').textContent = l.text; }
   $$('#mDots button').forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-current', k === i ? 'true' : 'false'); });
   rimMat.uniforms.uActive.value = i;
   boards[i]?.g.add(scan);
@@ -834,7 +900,7 @@ function setMission(i) {
   if (window.gsap && !REDUCED) gsap.fromTo('#mission > *', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .45, stagger: .04, ease: 'power3.out', overwrite: true });
 }
 function goMission(i) { announceMission = i; travelTo(M0 + i); }
-$('#mStart').addEventListener('click', () => cs.open(F[mission].slug, F));
+$('#mStart').addEventListener('click', () => { if (F[mission]) cs.open(F[mission].slug, F); });
 setMission(0);
 
 /* district banner */
@@ -902,7 +968,7 @@ if (!MOBILE) addEventListener('pointermove', e => {
     const i = o.userData.i;
     tip.textContent = `Mission ${num(i)} · ${F[i].title}`;
     tip.hidden = false;
-    tip.style.transform = `translate(${Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 12)}px, ${e.clientY + 18}px)`;
+    tip.style.transform = `translate(${Math.max(12, Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 12))}px, ${Math.min(e.clientY + 18, innerHeight - tip.offsetHeight - 12)}px)`;
   }
   tip.hidden = !o;
 }, { passive: true });
@@ -915,6 +981,10 @@ addEventListener('case:close', () => { if (!loading()) lenis?.start(); paused = 
 // a deep link (#/p/slug) opens the case before these listeners exist
 if (cs.isOpen) { paused = true; lenis?.stop(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clock.getDelta(); });
+// GPU reset (common on phones when memory runs low): three.js rebuilds its GL state on restore; skip frames meanwhile
+let glLost = false;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; });
+canvas.addEventListener('webglcontextrestored', () => { glLost = false; clock.getDelta(); });
 
 /* ---------------- frame loop ---------------- */
 const clock = new THREE.Clock();
@@ -949,7 +1019,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!gate(now)) return;
   const raw = clock.getDelta(), dt = Math.min(raw, .05);
-  if (paused) return;
+  if (paused || glLost) return;
   const t = clock.elapsedTime;
   if (!REDUCED) U.uTime.value = t;
   const target = uFromScroll(scrollY);
@@ -1031,6 +1101,44 @@ addEventListener('resize', () => {
 new ResizeObserver(layout).observe(document.querySelector('main'));
 layout();
 
+// Phones: panels scroll over a full-screen scene, so the outgoing panel used to linger at the top while the next
+// mission card rose at the bottom. Fade each panel by its own position (out early near the top, in only once it is
+// well inside the screen) so one panel owns the screen at a time, and tuck the minimap while a panel crosses it.
+const NARROW = matchMedia('(max-width: 820px), (max-height: 520px) and (orientation: landscape)');
+const fadePanels = $$('main .district:not(#hero) .panel');
+const missionCard = $('#mission');
+let fadeQueued = false;
+function fadeStep() {
+  fadeQueued = false;
+  const h = innerHeight;
+  if (!NARROW.matches) {
+    for (const el of [...fadePanels, missionCard]) { el.style.opacity = ''; el.style.pointerEvents = ''; }
+    mapEl.classList.remove('tuck'); return;
+  }
+  const mr = mapEl.getBoundingClientRect();
+  let overMap = false;
+  const apply = (el, a) => {
+    el.style.opacity = a > .995 ? '' : a.toFixed(3);
+    el.style.pointerEvents = a < .15 ? 'none' : '';
+    if (a > .3) { const r = el.getBoundingClientRect(); if (r.bottom > mr.top + 8 && r.top < mr.bottom && r.right > mr.left) overMap = true; }
+  };
+  for (const el of fadePanels) {
+    const r = el.getBoundingClientRect();
+    apply(el, Math.min(smooth(h * .2, h * .5, r.bottom), 1 - smooth(h * .62, h * .9, r.top)));
+  }
+  // the mission card lives in a sticky stage: it shows only while the stage is (nearly) pinned
+  if (!missionsEl.hidden) {
+    const r = missionsEl.getBoundingClientRect();
+    apply(missionCard, Math.min(1 - smooth(h * .06, h * .3, r.top), smooth(h * .62, h * .92, r.bottom)));
+  }
+  mapEl.classList.toggle('tuck', overMap);
+}
+const queueFade = () => { if (!fadeQueued) { fadeQueued = true; requestAnimationFrame(fadeStep); } };
+addEventListener('scroll', queueFade, { passive: true });
+addEventListener('resize', queueFade);
+NARROW.addEventListener?.('change', queueFade);
+queueFade();
+
 /* ---------------- loader ---------------- */
 const TIPS = ['Tip: click a glowing billboard to start a mission.', 'Tip: the map in the corner jumps to any district.', 'Tip: every project lives in The Grid, with search and filters.', 'Tip: press Esc to leave a mission.'];
 if (!MOBILE) TIPS.push('Tip: ← → switch missions, [ ] jump between districts, M opens the map.');
@@ -1065,6 +1173,6 @@ async function reveal() {
     .add(done)
     .from('#hero .eyebrow, #hero h1, #hero .lede, #hero .row', { y: 30, opacity: 0, duration: 1, stagger: .09, ease: 'power3.out' }, '-=.2');
 }
-if (REDUCED) { $('#loader')?.remove(); document.body.classList.remove('loading'); }
-lenis?.stop();
+// with reduced motion the loader is skipped, so the page must scroll right away (reveal() would otherwise wait on the posters)
+if (REDUCED) { $('#loader')?.remove(); document.body.classList.remove('loading'); } else lenis?.stop();
 reveal();

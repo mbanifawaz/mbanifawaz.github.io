@@ -36,7 +36,7 @@ const MODES = [
   { key: 'drive', name: 'Drive', href: '/drive/', tag: 'Play', color: '#22d3ee', cta: 'Start driving',
     desc: 'Take the car around a small island and drive into a zone to open it. Keyboard or touch, skip any time.', meta: ['Playable', 'Touch controls', 'Skip option'] },
   { key: 'film', name: 'Film', href: '/film/', tag: 'Watch', color: '#fbbf24', cta: 'Roll the film',
-    desc: 'Sit back. The whole portfolio plays by itself as a short film, with a score if you want one.', meta: ['About 5 min', 'Hands free', 'Sound optional'] },
+    desc: 'Sit back. The whole portfolio plays by itself as a film, with a score if you want one.', meta: ['About 17 min', 'Hands free', 'Sound optional'] },
 ];
 const $ = s => document.querySelector(s);
 // The mode links in index.html work on their own; without GSAP (CDN down) leave them as a plain list.
@@ -390,7 +390,7 @@ addEventListener('pointermove', e => {
   par.x = (e.clientX / innerWidth) * 2 - 1; par.y = (e.clientY / innerHeight) * 2 - 1;
   if (e.pointerType === 'mouse' && gl) { hover = pick(e); canvasEl.style.cursor = hover >= 0 ? 'pointer' : ''; }
 });
-canvasEl.addEventListener('pointerdown', e => { downX = e.clientX; downT = performance.now(); });
+canvasEl.addEventListener('pointerdown', e => { if (e.button !== 0) { downX = null; return; } downX = e.clientX; downT = performance.now(); }); // right/middle clicks don't pick a card
 canvasEl.addEventListener('pointercancel', () => { downX = null; }); // a scroll or system gesture took the touch
 canvasEl.addEventListener('pointerup', e => {
   if (downX === null) return;
@@ -486,7 +486,9 @@ if (gl) {
   const onKey = e => {
     if (e.key === 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target === introSnd && (e.key === 'Enter' || e.key === ' ')) return;
-    e.preventDefault(); begin();
+    // the key that starts only starts: stop it here (window, capture) so the menu's own key handler doesn't also
+    // act on it (an arrow would change the mode, Enter with nothing focused would fly straight into Classic)
+    e.preventDefault(); e.stopPropagation(); begin();
   };
   // while the title screen is up it is modal: the header and menu behind it are out of the tab order
   const behind = [...document.querySelectorAll('.top, .hud')];

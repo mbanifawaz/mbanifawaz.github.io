@@ -38,7 +38,14 @@ function setLoadText(t) { const e = $('#ldText'); if (e) e.textContent = t; }
 })();
 
 /* ---------- data ---------- */
-const ctx = await loadData();
+let ctx;
+try { ctx = await loadData(); } catch (err) {
+  // without data there is nothing to build: say so instead of leaving the loader spinning forever
+  console.error(err);
+  const t = $('#ldText');
+  if (t) t.innerHTML = 'Could not load the portfolio data. <a href="../classic/" style="text-decoration:underline">Open the classic site</a> or reload.';
+  throw err;
+}
 const cs = initCase(ctx);
 const P = ctx.profile;
 // the static HTML carries fallback text; overwrite it with data.json so edits there show up here too
@@ -298,21 +305,22 @@ function sideMat(tint, rx, ry) {
   }
   return m;
 }
+// Buildings are drawn instanced: one InstancedMesh per wall material (towers' upper tiers included) and one per
+// neon trim colour, instead of a mesh per box with six material groups each (~600 draw calls, doubled by the
+// shadow pass, down to a few dozen). Same random sequence, so the layout is unchanged.
+const bInst = new Map(), gInst = new Map(); // material -> [[x, y, z, w, h, d], ...]
+const pushInst = (map, mat, item) => { let l = map.get(mat); if (!l) map.set(mat, l = []); l.push(item); };
 function building(x, z, w, d, h) {
   const side = sideMat(wallTints[Math.floor(rnd() * wallTints.length)], Math.max(1, Math.round(w / 8)), Math.max(1, Math.round(h / 14)));
-  const m = new THREE.Mesh(boxGeo, [side, side, roofMat, roofMat, side, side]);
-  m.scale.set(w, h, d); m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true;
-  world.add(m);
+  pushInst(bInst, side, [x, h / 2, z, w, h, d]);
   let top = h;
   if (h > 22 && rnd() > 0.3) { // towers step back near the top
     const tw = w * 0.62, td = d * 0.62, th = h * 0.26;
-    const tier = new THREE.Mesh(boxGeo, [side, side, roofMat, roofMat, side, side]);
-    tier.scale.set(tw, th, td); tier.position.set(x, h + th / 2, z); tier.castShadow = true; world.add(tier);
+    pushInst(bInst, side, [x, h + th / 2, z, tw, th, td]);
     top = h + th;
-    if (rnd() > 0.4) { const ring = new THREE.Mesh(boxGeo, glow(rnd() > 0.5 ? '#ff4fd8' : '#22d3ee')); ring.scale.set(w + 0.3, 0.22, d + 0.3); ring.position.set(x, h + 0.1, z); world.add(ring); }
+    if (rnd() > 0.4) pushInst(gInst, glow(rnd() > 0.5 ? '#ff4fd8' : '#22d3ee'), [x, h + 0.1, z, w + 0.3, 0.22, d + 0.3]);
   } else if (rnd() > 0.55) { // neon roof trim
-    const trim = new THREE.Mesh(boxGeo, glow(rnd() > 0.5 ? '#ff4fd8' : '#22d3ee'));
-    trim.scale.set(w + 0.3, 0.25, d + 0.3); trim.position.set(x, h + 0.1, z); world.add(trim);
+    pushInst(gInst, glow(rnd() > 0.5 ? '#ff4fd8' : '#22d3ee'), [x, h + 0.1, z, w + 0.3, 0.25, d + 0.3]);
   }
   const roofW = top > h ? w * 0.62 : w, roofD = top > h ? d * 0.62 : d;
   for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n; k++) roofProps.push([x + rr(-roofW / 3, roofW / 3), top, z + rr(-roofD / 3, roofD / 3), rr(0.8, 1.4)]);
@@ -330,6 +338,22 @@ for (let i = 0, tries = 0; i < 70 && tries < 3000; tries++) {
   const x = rr(-145, 145), z = rr(-145, 145);
   if (!isFree(x, z, Math.hypot(w, d) / 2)) continue;
   building(x, z, w, d, h); i++;
+}
+{
+  // a unit box whose four walls come first in the index and the roof and floor last, so each instanced
+  // mesh draws in two groups (walls, roof) instead of BoxGeometry's six
+  const wallGeo = boxGeo.clone(), idx = wallGeo.index.array, per = idx.length / 6; // groups: +x -x +y -y +z -z
+  const order = [0, 1, 4, 5, 2, 3];
+  wallGeo.setIndex(order.flatMap(f => Array.from(idx.slice(f * per, (f + 1) * per))));
+  wallGeo.clearGroups(); wallGeo.addGroup(0, per * 4, 0); wallGeo.addGroup(per * 4, per * 2, 1);
+  const o = new THREE.Object3D();
+  const make = (geo, mat, list) => {
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([x, y, z, w, h, d], i) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+    world.add(m); return m;
+  };
+  bInst.forEach((list, side) => { const m = make(wallGeo, [side, roofMat], list); m.castShadow = m.receiveShadow = true; });
+  gInst.forEach((list, mat) => make(boxGeo, mat, list));
 }
 
 { // rooftop units, antennas with beacons, neon sign panels
@@ -505,15 +529,16 @@ function solid(w, h, d, x, z, mat, y = 0, collide = true) {
   solid(19, 1.6, 1.6, mz.x, mz.z, glow(mz.color), 11, false);
   // skill yard: a bar chart of towers, one per top skill
   const sz = Z.skills;
-  [...ctx.skills].sort((a, b) => b.level - a.level).slice(0, 6).forEach((k, i) => {
-    const h = 2 + k.level / 9, x = sz.x - 10 + i * 4, z = sz.z + 17;
+  const lvl = k => clamp(+k.level || 0, 0, 100); // a missing or odd level must not give a NaN-sized tower
+  [...ctx.skills].sort((a, b) => lvl(b) - lvl(a)).slice(0, 6).forEach((k, i) => {
+    const h = 2 + lvl(k) / 9, x = sz.x - 10 + i * 4, z = sz.z + 17;
     solid(3, h, 3, x, z, dark);
     solid(3.1, 0.35, 3.1, x, z, glow(i % 2 ? '#22d3ee' : '#a78bfa'), h, false);
   });
   // career tower: stacked floors, one per job
   const cz = Z.career;
   ctx.experience.forEach((e, i) => {
-    const w = 11 - i * 0.9;
+    const w = Math.max(3.5, 11 - i * 0.9); // more than nine jobs would shrink the top floors to nothing
     solid(w, 4, w, cz.x, cz.z - 18, i % 2 ? dark : metal, i * 4, false);
     solid(w + 0.3, 0.25, w + 0.3, cz.x, cz.z - 18, glow(cz.color), i * 4 + 3.9, false);
   });
@@ -525,7 +550,7 @@ function solid(w, h, d, x, z, mat, y = 0, collide = true) {
     const plaza = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.8, 1, 40), dark);
     plaza.position.set(rOut.x, 0.5, rOut.z); plaza.castShadow = plaza.receiveShadow = true; world.add(plaza);
     circles.push({ x: rOut.x, z: rOut.z, r: 5.7 });
-    const n = ctx.testimonials.length, sc = n > 8 ? 0.72 : n > 5 ? 0.85 : 1, rad = n > 4 ? 6.5 : 4;
+    const n = ctx.testimonials.length, sc = n > 8 ? 0.72 : n > 5 ? 0.85 : 1, rad = n > 4 ? Math.max(6.5, n * 0.42) : 4; // the ring widens for many reviews so bubbles never overlap
     const geo = new THREE.SphereGeometry(2.4, 20, 14), mat = std({ color: '#e8fff6', emissive: rz.color, emissiveIntensity: 0.6 });
     ctx.testimonials.forEach((t, i) => {
       const phi = (i / n) * Math.PI * 2 + Math.PI / 4, b = new THREE.Mesh(geo, mat);
@@ -946,6 +971,9 @@ function sizeMap() {
   PLACES.forEach(p => { const [x, y] = toMap(p.x, p.z); g.fillStyle = p.color; g.beginPath(); g.arc(x, y, p.bill ? 2.2 : 4.5, 0, 7); g.fill(); if (!p.bill) { g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); } });
 }
 sizeMap();
+// the HUD is hidden (0 px wide) at load and the map's CSS size differs on touch screens and in landscape,
+// so size it again whenever its box really changes, or taps would land on the wrong place
+if (window.ResizeObserver) new ResizeObserver(() => { if (map.clientWidth && map.clientWidth !== MW) sizeMap(); }).observe(map);
 function drawMap(t) {
   mg.clearRect(0, 0, MW, MW);
   mg.drawImage(mapBase, 0, 0, MW, MW);
@@ -1061,7 +1089,8 @@ const skids = (() => {
           const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
           if (d < 0.55) return;
           if (d < 4) {
-            o.position.set((x + p.x) / 2, 0.105, (z + p.z) / 2); // above sidewalk tops (0.1) o.rotation.set(0, Math.atan2(dx, dz), 0); o.scale.set(1, 1, d + 0.06); o.updateMatrix();
+            o.position.set((x + p.x) / 2, 0.105, (z + p.z) / 2); // above sidewalk tops (0.1)
+            o.rotation.set(0, Math.atan2(dx, dz), 0); o.scale.set(1, 1, d + 0.06); o.updateMatrix();
             mesh.setMatrixAt(head, o.matrix); born[head] = t; fade.array[head] = 1; head = (head + 1) % N;
             mesh.instanceMatrix.needsUpdate = true; fade.needsUpdate = true;
           }
@@ -1173,6 +1202,7 @@ function updateRun(dt) {
   } else if (route !== cp) setRoute(cp);
   if ((run.shown += dt) > 0.1) { run.shown = 0; paintRun(); }
 }
+if (runBtn && !BILLS.length) runBtn.hidden = true; // no featured projects, no billboards to race through
 runBtn?.addEventListener('click', () => { run.on ? stopRun('Mission run cancelled') : startRun(); canvas.focus({ preventScroll: true }); });
 
 /* ---------- section nodes, rendered once and moved between the panel and the quick view ---------- */
@@ -1181,7 +1211,15 @@ function node(id) {
   if (nodes[id]) return nodes[id];
   const el = document.createElement('div'); el.className = 'sec-node sec-' + id;
   ({
-    about: () => { el.innerHTML = aboutHTML(); el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => b.dataset.go === 'quick' ? openQuick() : openPanel(b.dataset.go))); },
+    about: () => {
+      el.innerHTML = aboutHTML();
+      el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+        const go = b.dataset.go;
+        // inside the quick view, jump to that section there: a panel would open under the start screen before the drive starts
+        if (quickOpen) { if (go !== 'quick') qvBody.querySelector('#qv-' + go)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); return; }
+        go === 'quick' ? openQuick() : openPanel(go);
+      }));
+    },
     missions: () => { el.innerHTML = `<div class="ar-grid">${ctx.featured.map(missionCard).join('')}</div>`; el.addEventListener('click', e => { const c = e.target.closest('.ar-card'); if (c) cs.open(c.dataset.slug, ctx.featured); }); },
     skills: () => renderSkills(el, ctx),
     experience: () => renderExperience(el, ctx),
@@ -1205,7 +1243,9 @@ function aboutHTML() {
   return `
     <p class="ab-lede">${lede}</p>
     <p class="ab-who mono">${esc(P.name)}${P.alias ? ` a.k.a. ${esc(P.alias)}` : ''}</p>
+    ${P.intro ? `<p class="ab-text">${esc(P.intro)}</p>` : ''}
     <p class="ab-text">${esc(P.summary)}</p>
+    ${[P.statement, P.now, P.outside].filter(Boolean).map(t => `<p class="ab-text">${esc(t)}</p>`).join('')}
     <div class="ab-stats">
       ${stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('\n      ')}
     </div>
@@ -1214,7 +1254,10 @@ function aboutHTML() {
       <button type="button" class="btn" data-go="contact"><span>Contact me</span></button>
       <button type="button" class="btn" data-go="quick"><span>See everything on one page</span></button>
     </div>
-    <div class="ab-links">${ctx.links.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join('')}</div>`;
+    <div class="ab-links">${ctx.links.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join('')}</div>
+    ${P.services?.length ? `<h3 class="sub-h">What I do</h3><div class="ab-cards">${P.services.map(v => `<div><strong>${esc(v.title)}</strong><span>${esc(v.text)}</span></div>`).join('')}</div>` : ''}
+    ${P.languages?.length ? `<h3 class="sub-h">Languages</h3><ul class="ab-langs">${P.languages.map(l => `<li><span>${esc(l.name)}</span><small>${esc(l.level)}</small><i style="--p:${l.percent}%"></i></li>`).join('')}</ul>` : ''}
+    ${P.accomplishments?.length ? `<h3 class="sub-h">Accomplishments</h3><ul class="ab-list">${P.accomplishments.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`;
 }
 function missionCard(p, i) {
   return `<button type="button" class="ar-card" data-slug="${esc(p.slug)}">
@@ -1271,7 +1314,7 @@ function closePanel() {
   panelOpen = null; panel.hidden = true;
   setInert(false, behindPanel());
   if (current) showCard(current);
-  (focusable(panelReturn) ? panelReturn : canvas).focus?.({ preventScroll: true });
+  (focusable(panelReturn) ? panelReturn : started ? canvas : $('#startBtn')).focus?.({ preventScroll: true }); // a panel opened from the quick view before the drive started
 }
 $('#pnClose').addEventListener('click', closePanel);
 panel.addEventListener('click', e => { if (e.target === panel) closePanel(); });
@@ -1486,8 +1529,11 @@ const engine = (() => {
     if (document.hidden) ac.suspend().catch(() => {}); else if (on) ac.resume().catch(() => {});
   });
   btn?.addEventListener('click', () => { on = !on; setSound(on); paint(); init(); if (!on) horn(false); });
+  // the setting is site-wide: follow a change made in another open tab (homepage or another mode)
+  addEventListener('storage', e => { if (e.key !== null && e.key !== 'mbf-sound') return; const v = soundOn(); if (v === on) return; on = v; paint(); if (!on) horn(false); });
   addEventListener('keydown', () => { if (on) init(); });
   addEventListener('pointerdown', () => { if (on) init(); });
+  addEventListener('pointerup', () => { if (on) init(); }); // on touch screens only the pointerup of a tap may start or resume audio
   paint();
   if (on) init(); // silent until the drive starts; allowed right away if the homepage's press carried over
   return { init, update, thump, blip, horn };
@@ -1501,6 +1547,7 @@ function start() {
   $('#start').hidden = true;
   $('#hud').hidden = false;
   canvas.setAttribute('tabindex', '-1'); canvas.focus({ preventScroll: true });
+  sizeMap(); // the map had no size while the HUD was hidden
   if (touch) $('#hint').hidden = true;
 }
 $('#startBtn').addEventListener('click', start);

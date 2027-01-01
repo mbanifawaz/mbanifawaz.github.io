@@ -25,24 +25,7 @@
   <link rel="icon" href="../assets/img/favicon.ico" sizes="any">
 </head>
 <body>
-  <div id="screen" class="screen" aria-live="off">
-    <div id="stage" class="stage"></div>
-    <div class="leak" id="leak" aria-hidden="true"></div>
-    <div class="flash" id="flash" aria-hidden="true"></div>
-    <div class="grain" aria-hidden="true"></div>
-    <div class="vig" aria-hidden="true"></div>
-    <div class="bar top" aria-hidden="true"></div>
-    <div class="bar bottom" aria-hidden="true"></div>
-  </div>
-
-  <div class="boot" id="boot">
-    <div class="boot-in">
-      <span class="mono">Now showing</span>
-      <strong>The film</strong>
-      <span class="boot-bar"><i id="bootBar"></i></span>
-    </div>
-  </div>
-
+  <!-- the controls come first in the page, so "Skip the film" is among the first stops for keyboard and screen-reader users -->
   <div class="ui" id="ui">
     <div class="ui-top">
       <a class="ui-logo" href="../"><b>M</b><span>Switch mode</span></a>
@@ -60,6 +43,24 @@
         <button type="button" id="bSound" class="sound" title="Sound (M)">Sound off</button>
         <button type="button" id="bFull" aria-label="Full screen" title="Full screen (F)">⛶&#xFE0E;</button>
       </div>
+    </div>
+  </div>
+
+  <div id="screen" class="screen" aria-live="off">
+    <div id="stage" class="stage"></div>
+    <div class="leak" id="leak" aria-hidden="true"></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="vig" aria-hidden="true"></div>
+    <div class="bar top" aria-hidden="true"></div>
+    <div class="bar bottom" aria-hidden="true"></div>
+  </div>
+
+  <div class="boot" id="boot">
+    <div class="boot-in">
+      <span class="mono">Now showing</span>
+      <strong>The film</strong>
+      <span class="boot-bar"><i id="bootBar"></i></span>
     </div>
   </div>
 

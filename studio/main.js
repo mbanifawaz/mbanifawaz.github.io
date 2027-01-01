@@ -54,14 +54,17 @@ try { ctx = await loadData(); } catch (err) {
   // headline: the plain lead-in on its own line, the highlight split over two gradient lines, then the tail.
   // A long plain piece is halved at a word break so the nowrap lines stay inside the hero.
   const words = s => String(s || '').split(/\s+/).filter(Boolean);
-  const halves = (s, max) => { const w = words(s); if (w.length < 2 || s.length <= max) return s ? [s] : []; const k = Math.ceil(w.length / 2); return [w.slice(0, k).join(' '), w.slice(k).join(' ')]; };
+  // greedy wrap into lines of at most `max` characters (a longer single word gets a line of its own)
+  const chunks = (s, max) => words(s).reduce((out, w) => { const l = out.length - 1; if (l >= 0 && (out[l] + ' ' + w).length <= max) out[l] += ' ' + w; else out.push(w); return out; }, []);
   const h = P.headline || {};
   if (h.text) {
     const hw = words(h.highlight), cut = Math.max(1, Math.floor(hw.length / 2));
+    let hi = hw.length > 1 ? [hw.slice(0, cut).join(' '), hw.slice(cut).join(' ')] : hw.length ? [hw[0]] : [];
+    if (hi.some(l => l.length > 24)) hi = chunks(h.highlight, 24);
     const lines = [
-      ...halves(h.before, 24).map(t => esc(t)),
-      ...(hw.length ? (hw.length > 1 ? [hw.slice(0, cut), hw.slice(cut)] : [hw]).map(w => `<span class="grad">${esc(w.join(' '))}</span>`) : []),
-      ...halves(h.after, 24).map(t => esc(t)),
+      ...chunks(h.before, 24).map(t => esc(t)),
+      ...hi.map(t => `<span class="grad">${esc(t)}</span>`),
+      ...chunks(h.after, 24).map(t => esc(t)),
     ];
     if (lines.length) setHTML('#hero h1', lines.map(l => `<span class="ln split">${l}</span>`).join(''));
   }
@@ -85,7 +88,13 @@ addEventListener('case:open', () => { paused = true; lenis?.stop(); vidEl?.pause
 addEventListener('case:close', () => { paused = false; if (introDone) lenis?.start(); });
 if (cs.isOpen) paused = true;
 
-const featured = ctx.featured;
+const featured = ctx.featured || [];
+// No featured projects: the pinned carousel chapter has nothing to show, so it goes and its links point to the archive.
+const hasWork = featured.length > 0;
+if (!hasWork) {
+  $('#work').hidden = true;
+  $$('a[href="#work"]').forEach(a => { if (a.closest('#menu, .sheet')) a.closest('li')?.remove(); else a.setAttribute('href', '#archive'); });
+}
 // Each featured project tints the lights: its colour from the data if it has one, else one derived from its slug.
 const rawItems = ctx.raw?.portfolio?.items || [];
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -95,11 +104,15 @@ const projColor = featured.map(p => {
 });
 const hex = c => '#' + c.getHexString();
 
-$('#cvLink').href = ctx.cv;
+{ const cv = String(ctx.cv || '').trim(); if (/^(https?:\/\/|\.{0,2}\/)/i.test(cv)) $('#cvLink').href = cv; else $('#cvLink').hidden = true; }
 $('#year').textContent = new Date().getFullYear();
 $('#workCount').textContent = `${featured.length} featured of ${ctx.projects.length} projects`;
-$('#marquee').innerHTML = (arr => [...arr, ...arr])(ctx.skills.filter(s => s.level >= 85).map(s => s.name.replace(/ \(.*\)/, '')))
-  .map(s => `<span>${esc(s)}</span>`).join('');
+{
+  const top = ctx.skills.filter(s => s && s.name && +s.level >= 85).map(s => String(s.name).replace(/ \(.*\)/, ''));
+  let run = top; while (run.length && run.length < 8) run = run.concat(top); // a short list still fills a wide screen
+  if (run.length) $('#marquee').innerHTML = [...run, ...run].map(s => `<span>${esc(s)}</span>`).join('');
+  else $('.marquee').hidden = true;
+}
 $('#dots').innerHTML = featured.map((p, i) => `<button type="button" aria-label="${esc(p.title)}" data-i="${i}"></button>`).join('');
 // "+" only where the number is a floor (years keep growing), not on exact counts
 $('#nums').innerHTML = [
@@ -141,19 +154,19 @@ renderContact($('#ctBox'), ctx);
 }
 
 /* ---------------- the work caption ---------------- */
-let active = -1, settleTimer = 0, lastSaid = -1, capTl = null;
+let active = -1, settleTimer = 0, lastSaid = -1, capTl = null, activeAt = 0;
 // The caption changes many times while the pinned scroll turns the carousel, so screen readers hear
 // only where it settles (or the dot they clicked), from a separate live region.
 function announce(k = active) {
   clearTimeout(settleTimer);
-  if (k === lastSaid) return;
+  if (k === lastSaid || !featured[k]) return;
   lastSaid = k;
   const p = featured[k];
   $('#capLive').textContent = `Project ${k + 1} of ${featured.length}: ${p.title}. ${p.desc}`;
 }
 function showProject(k) {
-  if (k === active) return;
-  active = k;
+  if (k === active || !featured[k]) return;
+  active = k; activeAt = performance.now();
   const p = featured[k];
   const set = () => {
     $('#capCat').textContent = `${p.catLabel} · ${k + 1} / ${featured.length}`;
@@ -171,7 +184,7 @@ function showProject(k) {
 }
 showProject(0);
 clearTimeout(settleTimer); // no announcement on load
-$('#capLink').addEventListener('click', () => cs.open(featured[active].slug, featured));
+$('#capLink').addEventListener('click', () => { if (featured[active]) cs.open(featured[active].slug, featured); });
 
 /* ---------------- small-screen menu ---------------- */
 const menuBtn = $('#menuBtn'), sheet = $('#sheet');
@@ -225,11 +238,19 @@ renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x05060a, .045);
-{
+// The environment map lives only on the GPU (a PMREM render target), so a lost-and-restored context needs a new one.
+function makeEnv() {
+  scene.environment?.dispose();
   const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
   scene.environment = pmrem.fromScene(room, .04).texture;
   room.dispose?.(); pmrem.dispose();
 }
+makeEnv();
+// Phones drop the WebGL context under memory pressure (or after a long time in the background). three.js
+// re-uploads meshes and textures on restore; we stop drawing meanwhile and rebuild the GPU-only pieces.
+let glLost = false;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; vidEl?.pause(); });
+canvas.addEventListener('webglcontextrestored', () => { glLost = false; makeEnv(); resize(true); dirty = true; });
 
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 100);
 camera.position.set(0, 0, 10);
@@ -252,6 +273,8 @@ const blocks = new THREE.InstancedMesh(
   NMAX
 );
 blocks.count = N;
+// the blocks travel across the whole scene between chapters; a bounding sphere computed once would cull them all
+blocks.frustumCulled = false;
 blocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 const palette = ['#8b5cf6', '#6366f1', '#818cf8', '#22d3ee', '#34d399', '#e9e7ff', '#161a2b', '#161a2b', '#0f1220'];
 const R = [];
@@ -304,13 +327,25 @@ function buildLetters() {
 }
 
 /* ---------------- layout parameters (recomputed when crossing the 900px breakpoint) ---------------- */
-let heroX, heroY, sideX, cols, rows, cardW, cardH, ringR, carY;
+let heroX, heroS = 1, heroY, sideX, cols, rows, cardW, cardH, ringR, carY;
 const camK = Array.from({ length: 5 }, () => [new THREE.Vector3(), new THREE.Vector3()]);
 let colLvl = [];
+// Wide, short windows: the headline runs far to the right, so the hero cloud moves right and shrinks a little
+// to stay clear of it (1.6:1 and narrower keep the original place and size).
+function heroFit() {
+  if (mobile) { heroX = 0; heroS = 1; return; }
+  const a = innerWidth / Math.max(1, innerHeight); // the camera's aspect may not be updated yet on the first call
+  const x = 3.9 + Math.max(0, a - 1.6) * 1.6, sc = 1 - Math.max(0, a - 1.6) * .5;
+  heroX = Number.isFinite(x) ? Math.min(x, 5.2) : 3.9;   // never let a bad value hide every block
+  heroS = Number.isFinite(sc) ? clamp(sc, .8, 1) : 1;
+}
 function layoutParams() {
-  heroX = mobile ? 0 : 3.9; heroY = mobile ? 1.6 : .15; sideX = mobile ? 0 : 3.3;
+  heroFit(); heroY = mobile ? 1.6 : .15; sideX = mobile ? 0 : 3.3;
   cols = Math.ceil(Math.sqrt(N * 1.6)); rows = Math.ceil(N / cols);
-  cardW = mobile ? 2.7 : 3.5; cardH = cardW * .625; ringR = mobile ? 3.7 : 5.1; carY = mobile ? .8 : .25;
+  ringR = mobile ? 3.7 : 5.1; carY = mobile ? .8 : .25;
+  // up to ~9 cards keep their size; more shrink so neighbours on the ring don't overlap
+  const nf = featured.length, fit = nf >= 3 ? ringR * 2 * Math.sin(Math.PI / nf) / .93 : Infinity;
+  cardW = Math.min(mobile ? 2.7 : 3.5, fit); cardH = cardW * .625;
   const zM = mobile ? 1.45 : 1;
   // camera path, one stop per chapter
   camK[0][0].set(0, 0, 10 * zM); camK[0][1].set(0, 0, 0);
@@ -330,7 +365,7 @@ buildLetters();
 // Each layout writes instance i's place at time t into o.p, its size (o.s), vertical stretch (o.sy) and tumble (o.tum).
 let skillMix = 0;
 const layouts = [
-  (i, t, o) => { const r = R[i]; o.p.copy(r.cloud); o.p.x += heroX; o.p.y += heroY + Math.sin(t * .6 + i) * .08; o.s = .32 + r.s * .42; o.sy = 1; o.tum = 1; },
+  (i, t, o) => { const r = R[i]; o.p.copy(r.cloud).multiplyScalar(heroS); o.p.x += heroX; o.p.y += heroY + Math.sin(t * .6 + i) * .08; o.s = (.32 + r.s * .42) * heroS; o.sy = 1; o.tum = 1; },
   (i, t, o) => { const k = i / N, a = k * Math.PI * 7 + t * .45 + (i % 2) * Math.PI; o.p.set(Math.cos(a) * 1.75 + sideX, (k - .5) * 8.4, Math.sin(a) * 1.75 - (mobile ? 3 : 0)); o.s = .34; o.sy = 1; o.tum = 0; },
   (i, t, o) => { const r = R[i], a = i / N * Math.PI * 2 + t * .06, rr = 7.4 + (r.a - .5) * 1.4; o.p.set(Math.cos(a) * rr, -2.9 + Math.sin(i * 1.7) * .3 + Math.sin(t + i) * .08, Math.sin(a) * rr - 2); o.s = .2 + r.s * .14; o.sy = 1; o.tum = .4; },
   (i, t, o) => {
@@ -365,17 +400,11 @@ const manager = new THREE.LoadingManager();
 manager.onProgress = (_, done, total) => setLoad(12 + 80 * done / total);
 const loader = new THREE.TextureLoader(manager);
 let dirty = true;
-const LW = 1024, LH = 176;
 const cards = featured.map((p, i) => {
   const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaMap: roundTex, toneMapped: false, side: THREE.DoubleSide, opacity: 0, color: 0xcfcfd4 });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-  // title + category under each card, so the carousel reads on its own (helps most on phones)
-  const lc = document.createElement('canvas'); lc.width = LW; lc.height = LH;
-  const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 4;
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: lt, transparent: true, toneMapped: false, depthWrite: false, opacity: 0, side: THREE.DoubleSide }));
-  label.userData.i = i;
-  m.add(label);
-  m.userData = { th: 0, i, label, lc, lt, poster: null };
+  // no title under the cards: the caption is the one title system (a second one read as a duplicate)
+  m.userData = { th: 0, i, poster: null };
   if (p.poster) loader.load(p.poster, tex => {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     fitTex(tex, tex.image.width, tex.image.height);
@@ -386,39 +415,15 @@ const cards = featured.map((p, i) => {
   carousel.add(m);
   return m;
 });
-function drawLabel(c) {
-  const { lc, lt, i } = c.userData, p = featured[i], x = lc.getContext('2d');
-  x.clearRect(0, 0, LW, LH);
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.shadowColor = 'rgba(5, 6, 10, .9)'; x.shadowBlur = 16;
-  x.fillStyle = hex(projColor[i]);
-  x.font = '500 30px "Geist Mono", ui-monospace, monospace';
-  x.fillText(`${p.catLabel.toUpperCase()}  ·  ${String(i + 1).padStart(2, '0')}`, LW / 2, 46);
-  let size = 62;
-  const fontAt = z => `700 ${z}px Geist, Inter, system-ui, sans-serif`;
-  x.font = fontAt(size);
-  while (x.measureText(p.title).width > LW - 60 && size > 36) x.font = fontAt(size -= 2);
-  let title = p.title;
-  while (x.measureText(title).width > LW - 60 && title.length > 4) title = title.replace(/…$/, '').slice(0, -1).trimEnd() + '…';
-  x.fillStyle = '#f3f4f8';
-  x.fillText(title, LW / 2, 70 + size * .92);
-  lt.needsUpdate = true;
-  dirty = true;
-}
 function placeCards() {
-  const lh = cardW * LH / LW;
   for (const c of cards) {
     const th = c.userData.i / featured.length * Math.PI * 2;
     c.userData.th = th;
     c.geometry.dispose(); c.geometry = new THREE.PlaneGeometry(cardW, cardH);
     c.position.set(Math.sin(th) * ringR, 0, Math.cos(th) * ringR);
     c.rotation.y = th;
-    const L = c.userData.label;
-    L.geometry.dispose(); L.geometry = new THREE.PlaneGeometry(cardW, lh);
-    L.position.set(0, -cardH / 2 - lh / 2 - .04, .002);
   }
 }
-cards.forEach(drawLabel);
 placeCards();
 
 // The front card plays its project's film: one shared <video> and VideoTexture, swapped to whichever
@@ -428,15 +433,19 @@ vidEl.muted = vidEl.defaultMuted = true; vidEl.loop = true; vidEl.playsInline = 
 vidEl.setAttribute('muted', ''); vidEl.setAttribute('playsinline', '');
 const vidTex = new THREE.VideoTexture(vidEl); vidTex.colorSpace = THREE.SRGBColorSpace;
 let vidFor = -1, vidReady = false, vidRetryAt = 0, vidAsk = false;
-vidEl.addEventListener('loadeddata', () => { fitTex(vidTex, vidEl.videoWidth || 16, vidEl.videoHeight || 9); vidReady = true; });
+const vidBad = new Set(); // films that failed to load: their cards keep the poster
+vidEl.addEventListener('loadeddata', () => { fitTex(vidTex, vidEl.videoWidth || 16, vidEl.videoHeight || 9); vidReady = true; dirty = true; });
+vidEl.addEventListener('error', () => { if (vidFor >= 0 && vidEl.getAttribute('src')) vidBad.add(vidFor); vidReady = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) vidEl.pause(); });
-const videoOf = p => p.video || p.versions?.find(v => v.video)?.video || '';
+const videoOf = p => p?.video || p?.versions?.find(v => v.video)?.video || '';
 const videoAllowed = () => !reduce && !(mobile && govLevel >= 1);
 function syncVideo(on, now) {
   const src = videoOf(featured[active]);
-  const want = on && !!src && videoAllowed();
-  if (want && vidFor !== active) { vidFor = active; vidReady = false; vidEl.src = src; }
-  if (want) {
+  const want = on && !!src && videoAllowed() && !vidBad.has(active);
+  // scrolling through the carousel passes many projects: load a film only once one has stayed in front a moment
+  if (want && vidFor !== active && now - activeAt > 350) { vidFor = active; vidReady = false; vidEl.src = src; }
+  const live = want && vidFor === active;
+  if (live) {
     if (vidEl.paused && !vidAsk && now > vidRetryAt) { // play() resolves only once the film starts: don't ask again every frame
       vidAsk = true;
       vidEl.play().catch(() => { vidRetryAt = performance.now() + 4000; }).finally(() => { vidAsk = false; });
@@ -444,7 +453,7 @@ function syncVideo(on, now) {
   }
   else if (!vidEl.paused) vidEl.pause();
   for (const c of cards) {
-    const m = want && vidReady && c.userData.i === vidFor ? vidTex : c.userData.poster;
+    const m = live && vidReady && c.userData.i === vidFor ? vidTex : c.userData.poster;
     if (c.material.map !== m) { c.material.map = m; c.material.needsUpdate = true; }
   }
 }
@@ -476,6 +485,7 @@ function resize(force = false) {
   renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  heroFit();
   dirty = true;
 }
 resize(true);
@@ -502,7 +512,7 @@ addEventListener('pointerdown', e => {
   pointerIn = true; burst = 1; lastPointerAt = performance.now();
 });
 // a finger lifting (or the page taking over for a scroll) lets the blocks fall back into place
-addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointerIn = false; });
+addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') { pointerIn = false; ndcT.set(0, 0); } });
 addEventListener('pointercancel', () => { pointerIn = false; });
 document.documentElement.addEventListener('pointerleave', () => { pointerIn = false; });
 let lastScrollAt = 0;
@@ -547,7 +557,7 @@ function updateLoader() {
 function frame(now) {
   requestAnimationFrame(frame);
   updateLoader();
-  if (paused) { clock.getDelta(); return; }
+  if (paused || glLost) { clock.getDelta(); return; }
   if (!gate(now)) return;
   // Under the content sections (stage 3) the world sits mostly behind text: when scroll and pointer are idle,
   // draw every 2nd frame while the skyline is growing and every 3rd otherwise.
@@ -623,10 +633,8 @@ function frame(now) {
     carousel.rotation.y = -state.spin;
     carousel.position.y = carY + (1 - vis) * -1.5;
     for (const c of cards) {
-      const facing = Math.max(0, Math.cos(c.userData.th - state.spin)), L = c.userData.label;
+      const facing = Math.max(0, Math.cos(c.userData.th - state.spin));
       c.material.opacity = vis * (.18 + .82 * Math.pow(facing, 3));
-      L.material.opacity = vis * Math.pow(facing, 8);
-      L.visible = L.material.opacity > .01;
       c.position.y = Math.sin(t * .8 + c.userData.i) * .07;
       const sc = c === hoverCard ? 1.04 : 1; c.scale.x += (sc - c.scale.x) * (reduce ? 1 : k); c.scale.y = c.scale.x;
     }
@@ -666,7 +674,7 @@ requestAnimationFrame(frame);
 /* ---------------- click a card to open its project ---------------- */
 const rayV = new THREE.Vector2();
 function cardAt(e) {
-  if (!carousel.visible || paused) return null;
+  if (!carousel.visible || paused || !e.target?.closest?.('#work')) return null;
   ray.setFromCamera(toNdc(e, rayV), camera);
   const hit = ray.intersectObjects(cards, true)[0];
   return hit && hit.object.userData.i === active ? cards[active] : null;
@@ -690,8 +698,8 @@ addEventListener('click', e => {
 new IntersectionObserver(([en]) => { skillOn = en.isIntersecting; }, { rootMargin: '-20% 0px -20% 0px' }).observe($('#skills'));
 
 /* ---------------- scroll choreography ---------------- */
-const fontsIn = Promise.all(['800 84px Geist', '700 62px Geist', '500 30px "Geist Mono"'].map(f => document.fonts.load(f))).then(() => document.fonts.ready).catch(() => {});
-const redrawType = () => { buildLetters(); cards.forEach(drawLabel); };
+const fontsIn = Promise.all(['800 84px Geist'].map(f => document.fonts.load(f))).then(() => document.fonts.ready).catch(() => {});
+const redrawType = () => { buildLetters(); };
 await Promise.race([fontsIn, new Promise(r => setTimeout(r, 3000))]);
 redrawType();
 fontsIn.then(redrawType); // fonts slower than the limit: draw again once they arrive
@@ -750,8 +758,8 @@ if (!window.gsap || !window.ScrollTrigger) {
   // chapter progress drives the world: each finished chapter adds 1 to the stage
   const chapter = (trigger, start, end) => ScrollTrigger.create({ trigger, start, end });
   const c1 = chapter('#about', 'top bottom', 'top 15%');
-  const c2 = chapter('#work', 'top bottom', 'top top');
-  pin = ScrollTrigger.create({
+  const c2 = hasWork ? chapter('#work', 'top bottom', 'top top') : { get progress() { return c1.progress; } };
+  if (hasWork) pin = ScrollTrigger.create({
     trigger: '#work', start: 'top top', end: () => '+=' + innerHeight * (featured.length - 1) * .55, pin: true, anticipatePin: 1,
     onUpdate: self => {
       state.spinT = self.progress * (featured.length - 1) / featured.length * Math.PI * 2;
