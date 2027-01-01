@@ -1,3 +1,6 @@
+/* smooth cross-fade when arriving from the mode chooser */
+@view-transition { navigation: auto; }
+
 /* ==========================================================================
    Munes Bani Fawaz — portfolio
    Product-grade dark: deep space background, violet → cyan glow, glass cards.
@@ -11,7 +14,7 @@
   --line-2: rgba(255, 255, 255, 0.16);
   --text: #f3f4f8;
   --muted: #a1a8ba;
-  --faint: #6b7286;
+  --faint: #7d849a; /* same as shared.css: 4.5:1 on the dark background (#6b7286 was ~4:1) */
 
   --violet: #8b5cf6;
   --cyan: #22d3ee;
@@ -48,6 +51,8 @@ button { font: inherit; color: inherit; }
 .mono { font-family: var(--mono); }
 .container { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
 ::selection { background: rgba(139, 92, 246, 0.45); }
+/* one visible keyboard focus ring everywhere (form fields keep their own glow) */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 
 .grad {
   background: var(--grad);
@@ -115,7 +120,7 @@ button { font: inherit; color: inherit; }
 .btn:disabled { opacity: 0.6; pointer-events: none; }
 
 .icon-btn {
-  width: 42px; height: 42px;
+  width: 44px; height: 44px;
   display: grid; place-items: center;
   border-radius: 12px;
   border: 1px solid var(--line-2);
@@ -180,11 +185,16 @@ button { font: inherit; color: inherit; }
 .nav-links a.active { color: var(--text); }
 .nav-links .nav-cv { color: var(--text); border: 1px solid var(--line-2); margin-left: 6px; }
 .nav-links .nav-cv i { color: var(--cyan); margin-right: 4px; }
+/* back to the mode chooser (../); always visible, icon-only on small screens */
+.nav-mode { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line-2); font-size: 0.88rem; color: var(--text); white-space: nowrap; transition: background 0.2s, border-color 0.2s; }
+.nav-mode:hover { background: var(--glass-2); }
+.nav-mode i { color: var(--cyan); }
+@media (max-width: 600px) { .nav-mode { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; } .nav-mode span { display: none; } }
 
-.nav-toggle { display: none; width: 42px; height: 42px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--glass); cursor: pointer; position: relative; }
+.nav-toggle { display: none; width: 44px; height: 44px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--glass); cursor: pointer; position: relative; }
 .nav-toggle span { position: absolute; left: 12px; right: 12px; height: 1.5px; background: var(--text); transition: transform 0.3s var(--ease); }
-.nav-toggle span:first-child { top: 16px; }
-.nav-toggle span:last-child { top: 24px; }
+.nav-toggle span:first-child { top: 17px; }
+.nav-toggle span:last-child { top: 25px; }
 .nav-toggle[aria-expanded="true"] span:first-child { transform: translateY(4px) rotate(45deg); }
 .nav-toggle[aria-expanded="true"] span:last-child { transform: translateY(-4px) rotate(-45deg); }
 
@@ -561,7 +571,8 @@ button { font: inherit; color: inherit; }
 .quote strong { display: block; font-size: 0.94rem; font-weight: 600; }
 .quote small { font-size: 0.8rem; color: var(--faint); }
 .dots { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
-.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 8px; background: var(--line-2); cursor: pointer; transition: width 0.3s var(--ease), background 0.3s; }
+.dots button { position: relative; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 8px; background: var(--line-2); cursor: pointer; transition: width 0.3s var(--ease), background 0.3s; }
+.dots button::after { content: ""; position: absolute; inset: -18px -4px; } /* 44px-tall tap area around the small dot */
 .dots button[aria-selected="true"] { width: 26px; background: var(--grad); }
 
 /* ---------- Contact ---------- */
@@ -767,7 +778,7 @@ button { font: inherit; color: inherit; }
   .work-search { flex-basis: 100%; max-width: none; }
   .work-search kbd { display: none; }
   .dock { right: 12px; bottom: 12px; }
-  .dock-btn { width: 42px; height: 42px; }
+  .dock-btn { width: 44px; height: 44px; }
   /* Keep the dock out of the way on phones: WhatsApp stays, the rest folds behind "more" */
   .dock-more { display: grid; }
   .dock-extra { display: none; }

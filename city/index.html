@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Munes Bani Fawaz — City</title>
+  <meta name="description" content="Munes Bani Fawaz, a.k.a. Mr. Automator. Fly through a neon coastal city at sunset: projects as missions, skills as stats, career, recommendations and contact.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&family=Bungee&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/shared.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+  <meta name="theme-color" content="#05060a">
+  <link rel="icon" href="../assets/img/favicon.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+  <link rel="canonical" href="https://mbanifawaz.github.io/city/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Munes Bani Fawaz — City">
+  <meta property="og:description" content="A neon city flythrough of the portfolio of Munes Bani Fawaz, Senior Software Engineer.">
+  <meta property="og:url" content="https://mbanifawaz.github.io/city/">
+  <meta property="og:image" content="https://mbanifawaz.github.io/assets/img/profile.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/img/favicon.ico" sizes="any">
+</head>
+<body class="loading">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="shade" aria-hidden="true"></div>
+
+  <div id="loader">
+    <div class="ld-in">
+      <span class="ld-kicker mono">Now loading</span>
+      <strong class="ld-title">Neon Coast</strong>
+      <div class="ld-bar"><i></i></div>
+      <span class="ld-pct mono"><span id="pct">0</span>%</span>
+      <p class="ld-tip" id="tip">Tip: click a glowing billboard to start a mission.</p>
+    </div>
+  </div>
+
+  <nav class="top">
+    <a class="logo" href="#" data-go="hero" aria-label="Back to the start"><i id="logoMark">M</i><span id="logoName">Munes Bani Fawaz</span></a>
+    <ul class="dl" id="districtLinks"></ul>
+    <div class="modes">
+      <a class="pill" href="../">Switch mode</a>
+      <a class="pill ghost" href="../classic/">Classic site</a>
+    </div>
+  </nav>
+
+  <!-- game HUD -->
+  <div class="hud" aria-hidden="true">
+    <div class="hud-stats mono"><span>★ <b id="hudXp">0</b> yrs XP</span><span>◆ <b id="hudMissions">0</b> featured missions</span><span>▣ <b id="hudProjects">0</b> projects</span></div>
+    <div class="banner" id="banner"><span class="mono" id="bannerNo"></span><strong id="bannerName"></strong></div>
+    <div class="progress"><i id="progFill"></i></div>
+  </div>
+  <div class="map" id="map" role="button" tabindex="0" aria-label="City map: jump to a district" aria-controls="mapMenu" aria-expanded="false" aria-keyshortcuts="M"><svg viewBox="0 0 160 160" id="mapSvg"></svg><span class="map-label mono" id="mapLabel">Neon Coast</span></div>
+  <div class="map-menu" id="mapMenu" data-lenis-prevent hidden><span class="mono">Fast travel</span><ul id="mapMenuList"></ul><p class="map-keys mono"><kbd>←</kbd><kbd>→</kbd> missions · <kbd>[</kbd><kbd>]</kbd> districts · <kbd>M</kbd> map</p></div>
+  <div class="bb-tip mono" id="bbTip" hidden aria-hidden="true"></div>
+
+  <main>
+    <header class="district" id="hero" data-name="Neon Coast">
+      <div class="wrap hero-in">
+        <span class="eyebrow mono" id="heroStatus"><i></i>Senior Software Engineer · ERP Squad Lead at Syarah</span>
+        <h1 id="heroTitle">I build <span class="grad">whatever you need</span> and keep it running.</h1>
+        <p class="lede" id="heroLede">I'm <b>Munes Bani Fawaz</b>, a.k.a. <b>Mr. Automator</b>. Web platforms, backend services and APIs, apps for phone, watch and TV, AI assistants, games, and the DevOps to run them all.</p>
+        <div class="row">
+          <button type="button" class="btn primary" data-go="missions"><span>Start the tour</span><span aria-hidden="true">↓</span></button>
+          <a class="btn" id="cvLink" href="#" target="_blank" rel="noopener"><span>View full CV</span><span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="cue mono" aria-hidden="true"><i></i>Scroll to drive into the city</div>
+    </header>
+
+    <section class="district" id="about" data-name="The Promenade">
+      <div class="wrap">
+        <div class="panel">
+          <span class="kicker mono">District 2 · About</span>
+          <h2>Building software <span class="grad" id="aboutSince">since 2016.</span></h2>
+          <p id="aboutStatement">I take a system from idea to production and own it after launch: architecture, delivery, reviews and the late-night fix.</p>
+          <p id="aboutNow">Today I lead the ERP squad at Syarah: ERPNext/Frappe and the services around it, code reviews and mentoring. Outside work I build prayer-time alarms that survive Doze, a 3D Quran, a living AI assistant, and a lot more. Drive on to see them.</p>
+          <p class="summary" id="summary"></p>
+          <ul class="facts" id="facts"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="missions" data-name="Mission Row">
+      <div class="sticky">
+        <div class="wrap mission-wrap">
+          <div class="mission panel" id="mission">
+            <span class="kicker mono" id="mNo">Mission</span>
+            <h2 id="mTitle"></h2>
+            <p id="mDesc"></p>
+            <div class="chips" id="mStack"></div>
+            <div class="row">
+              <button type="button" class="btn primary" id="mStart"><span>Start mission</span><span aria-hidden="true">▶</span></button>
+              <a class="btn" id="mLink" href="#" target="_blank" rel="noopener"><span>Open project</span><span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+          <div class="mdots" id="mDots"></div>
+          <p class="vh" id="mLive" aria-live="polite" aria-atomic="true"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="district" id="stats" data-name="Stats Tower">
+      <div class="wrap">
+        <div class="panel wide">
+          <span class="kicker mono">District 4 · Stats</span>
+          <h2>Player <span class="grad">stats</span></h2>
+          <div class="impact" id="impact"></div>
+          <h3>Skills</h3>
+          <div id="skills"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="district" id="career" data-name="Downtown">
+      <div class="wrap">
+        <div class="panel">
+          <span class="kicker mono">District 5 · Career</span>
+          <h2>The path <span class="grad">so far</span></h2>
+          <div id="experience"></div>
+          <h3>Education</h3>
+          <div id="education"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="district" id="voices" data-name="Skyline Roofs">
+      <div class="wrap">
+        <div class="panel wide">
+          <span class="kicker mono">District 6 · Voices</span>
+          <h2>What people <span class="grad">say</span></h2>
+          <div id="testimonials"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="district" id="archive" data-name="The Grid">
+      <div class="wrap">
+        <div class="panel wide solid">
+          <span class="kicker mono">District 7 · Every project</span>
+          <h2>All <span class="grad">projects</span></h2>
+          <div id="archiveBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="district" id="contact" data-name="Night Beach">
+      <div class="wrap">
+        <div class="panel wide">
+          <span class="kicker mono">District 8 · Contact</span>
+          <h2>Got something to build? <span class="grad">Let's talk.</span></h2>
+          <p id="contactNote">A role, a freelance project or just a question. I reply fast.</p>
+          <div id="contactBox"></div>
+        </div>
+        <footer class="foot"><span>© <span id="year"></span> <span id="footName">Munes Bani Fawaz</span></span><span><a href="../">Switch mode</a> · <a href="../classic/">Classic site</a></span></footer>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
+  <script src="https://unpkg.com/lenis@1.3.4/dist/lenis.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

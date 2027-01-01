@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Munes Bani Fawaz — Film</title>
+  <meta name="description" content="A self-playing film of Munes Bani Fawaz's portfolio: the work, the career, the people, in one cinematic cut.">
+  <meta name="theme-color" content="#05060a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/shared.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="../assets/img/favicon.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+  <link rel="canonical" href="https://mbanifawaz.github.io/film/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Munes Bani Fawaz — Film">
+  <meta property="og:description" content="A self-playing film of the portfolio of Munes Bani Fawaz, Senior Software Engineer: projects, career, skills and recommendations.">
+  <meta property="og:url" content="https://mbanifawaz.github.io/film/">
+  <meta property="og:image" content="https://mbanifawaz.github.io/assets/img/profile.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/img/favicon.ico" sizes="any">
+</head>
+<body>
+  <div id="screen" class="screen" aria-live="off">
+    <div id="stage" class="stage"></div>
+    <div class="leak" id="leak" aria-hidden="true"></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="vig" aria-hidden="true"></div>
+    <div class="bar top" aria-hidden="true"></div>
+    <div class="bar bottom" aria-hidden="true"></div>
+  </div>
+
+  <div class="boot" id="boot">
+    <div class="boot-in">
+      <span class="mono">Now showing</span>
+      <strong>The film</strong>
+      <span class="boot-bar"><i id="bootBar"></i></span>
+    </div>
+  </div>
+
+  <div class="ui" id="ui">
+    <div class="ui-top">
+      <a class="ui-logo" href="../"><b>M</b><span>Switch mode</span></a>
+      <span class="ui-chapter mono" id="chapter"></span>
+      <a class="ui-skip" href="../studio/#archive">Skip the film</a>
+    </div>
+    <div class="ui-bottom">
+      <div class="ui-track" id="track" role="slider" tabindex="0" aria-label="Film position" aria-valuemin="0" aria-valuemax="100"><i id="prog"></i><span id="marks"></span></div>
+      <div class="ui-row">
+        <button type="button" id="bPlay" aria-label="Pause" title="Play / pause (Space)">❚❚</button>
+        <button type="button" id="bPrev" aria-label="Previous chapter" title="Previous chapter (P)">⏮&#xFE0E;</button>
+        <button type="button" id="bNext" aria-label="Next chapter" title="Next chapter (N)">⏭&#xFE0E;</button>
+        <span class="mono ui-time" id="time">0:00 / 0:00</span>
+        <span class="gap"></span>
+        <button type="button" id="bSound" class="sound" title="Sound (M)">Sound off</button>
+        <button type="button" id="bFull" aria-label="Full screen" title="Full screen (F)">⛶&#xFE0E;</button>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="sound-hint" id="soundHint" tabindex="-1">♪ Tap anywhere for sound</button>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

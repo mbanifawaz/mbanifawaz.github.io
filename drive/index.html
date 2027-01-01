@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Munes Bani Fawaz — Drive</title>
+  <meta name="description" content="Drive around a small neon island to explore the portfolio of Munes Bani Fawaz, a.k.a. Mr. Automator. Or skip the drive and read everything in one page.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/shared.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+  <meta name="theme-color" content="#05060a">
+  <link rel="icon" href="../assets/img/favicon.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+  <link rel="canonical" href="https://mbanifawaz.github.io/drive/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Munes Bani Fawaz — Drive">
+  <meta property="og:description" content="Drive around an island to explore the portfolio of Munes Bani Fawaz, Senior Software Engineer.">
+  <meta property="og:url" content="https://mbanifawaz.github.io/drive/">
+  <meta property="og:image" content="https://mbanifawaz.github.io/assets/img/profile.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/img/favicon.ico" sizes="any">
+</head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <!-- top bar -->
+  <header class="bar">
+    <a class="logo" href="../"><i>M</i><span>Munes Bani Fawaz</span></a>
+    <nav class="bar-links">
+      <a href="../">Switch mode</a>
+      <a href="../classic/">Classic site</a>
+      <button type="button" class="snd" id="sndBtn" aria-pressed="true">Sound on</button>
+    </nav>
+    <button type="button" class="btn primary small" id="skipBtn"><span>Skip the drive</span></button>
+  </header>
+
+  <!-- HUD -->
+  <div class="hud" id="hud" hidden>
+    <div class="zone-tag" id="zoneTag" aria-live="polite"></div>
+    <div class="route" id="route" hidden></div>
+    <div class="run-hud mono" id="runHud" hidden aria-live="off"></div>
+    <div class="drift mono" id="drift" aria-hidden="true"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <button type="button" class="run-btn" id="runBtn" aria-keyshortcuts="T"><i aria-hidden="true">⏱</i><span>Mission run</span></button>
+    <div class="map-box">
+      <canvas id="minimap" width="200" height="200" aria-label="Minimap. Tap a place to set a route to it, or press 1 to 7 on the keyboard."></canvas>
+      <span class="map-tip" id="mapTip" hidden></span>
+    </div>
+    <div class="speedo" aria-hidden="true">
+      <svg viewBox="0 0 120 120"><path class="sp-bg" d="M20 95 A50 50 0 1 1 100 95"/><path class="sp-fg" id="spArc" d="M20 95 A50 50 0 1 1 100 95"/></svg>
+      <b id="spNum">0</b><small>km/h</small>
+      <span class="nos" id="nosBox"><em>NOS</em><i><span id="nosFill"></span></i></span>
+    </div>
+    <div class="nos-lines" id="nosLines" aria-hidden="true"></div>
+    <p class="hint mono" id="hint">WASD drive · Shift nitro · Space handbrake · H horn · T mission run · 1–7 routes · R respawn · Enter open</p>
+
+    <div class="zone-card" id="zoneCard" hidden>
+      <span class="mono zc-kind" id="zcKind"></span>
+      <strong id="zcTitle"></strong>
+      <p id="zcText"></p>
+      <div class="zc-row">
+        <button type="button" class="btn primary small" id="zcOpen"><span>Open</span><kbd>Enter</kbd></button>
+      </div>
+    </div>
+
+    <div class="touch" id="touch" aria-hidden="true">
+      <div class="stick" id="stick"><i id="knob"></i></div>
+      <div class="pedals">
+        <button type="button" class="pedal nos-btn" id="nosBtn" tabindex="-1">NOS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- section panel -->
+  <section class="panel" id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="pnTitle">
+    <div class="pn-sheet">
+      <header class="pn-top">
+        <div><span class="mono pn-kind" id="pnKind"></span><h2 id="pnTitle"></h2></div>
+        <button type="button" class="cs-btn round" id="pnClose" aria-label="Close and keep driving">×</button>
+      </header>
+      <div class="pn-body" id="pnBody"></div>
+    </div>
+  </section>
+
+  <!-- quick view: everything on one page -->
+  <section class="quick" id="quick" hidden role="dialog" aria-modal="true" aria-labelledby="qvTitle">
+    <header class="qv-top">
+      <a class="logo" href="../"><i>M</i><span>Munes Bani Fawaz</span></a>
+      <nav class="qv-jump" id="qvJump" aria-label="Sections"></nav>
+      <button type="button" class="btn small" id="qvClose"><span>Back to the drive</span></button>
+    </header>
+    <div class="qv-scroll" id="qvScroll">
+      <div class="qv-wrap" id="qvBody"></div>
+    </div>
+  </section>
+
+  <!-- loader and start screen -->
+  <div class="loader" id="loader">
+    <div class="ld-in">
+      <span class="ld-pct" id="ldPct">0</span>
+      <div class="ld-bar"><i id="ldBar"></i></div>
+      <small class="mono" id="ldText">Paving the roads</small>
+    </div>
+  </div>
+  <div class="start" id="start" hidden>
+    <div class="st-card">
+      <span class="mono st-kicker">Open-world portfolio</span>
+      <h1>Munes Bani Fawaz<br><span class="grad">takes you for a drive.</span></h1>
+      <p>Drive around the island. Glowing pads are places: my garage, the mission billboards with my projects, skills, career, reviews, the full archive and contact.</p>
+      <div class="st-keys">
+        <div class="st-k desk"><b>W A S D</b> or arrows to drive</div>
+        <div class="st-k desk"><b>Shift</b> nitro · <b>Space</b> handbrake and drift</div>
+        <div class="st-k desk"><b>Enter</b> open a place · <b>Esc</b> close</div>
+        <div class="st-k desk"><b>1–7</b> route to a place · <b>R</b> back to the road</div>
+        <div class="st-k desk"><b>T</b> mission run · <b>H</b> horn</div>
+        <div class="st-k tch"><b>Stick up</b> drive · <b>sideways</b> steer</div>
+        <div class="st-k tch"><b>Stick back</b> brake, hold to reverse</div>
+        <div class="st-k tch"><b>Tap the map</b> to set a route</div>
+        <div class="st-k tch"><b>NOS</b> for nitro · blue pads refill it</div>
+      </div>
+      <div class="st-row">
+        <button type="button" class="btn primary" id="startBtn"><span>Start driving</span><span aria-hidden="true">→</span></button>
+        <button type="button" class="btn" id="startSkip"><span>Skip the drive, show me everything</span></button>
+      </div>
+    </div>
+  </div>
+
+  <noscript><p class="nojs">This mode needs JavaScript. <a href="../classic/">Open the classic site</a>.</p></noscript>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

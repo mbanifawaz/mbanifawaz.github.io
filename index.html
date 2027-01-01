@@ -1,398 +1,83 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Munes Bani Fawaz — Senior Full Stack Software Engineer</title>
-  <meta name="description" content="Munes Bani Fawaz, Senior Full Stack Software Engineer. Web, backend services, mobile, watch and TV apps, AI, games, DevOps and automation, built to hold up in production.">
+  <script>
+    // Old links into the one-page site (e.g. /#work) now live in classic/: send them there before anything loads.
+    (function () { var go = function () { var h = location.hash; if (/^#(top|hero|impact|work|featured|experience|timeline|education|skills|services|summary|words|quotes|testimonials|contact|about|resume|portfolio)$/i.test(h)) location.replace('/classic/' + h); }; go(); addEventListener('hashchange', go); })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Munes Bani Fawaz — Choose how to explore</title>
+  <meta name="description" content="Munes Bani Fawaz, Senior Software Engineer. Five ways into one portfolio: the classic site, a 3D studio, a neon city flythrough, a drivable world and a self-playing film.">
   <meta name="theme-color" content="#05060a">
+  <link rel="canonical" href="https://mbanifawaz.github.io/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Munes Bani Fawaz — Senior Full Stack Software Engineer">
-  <meta property="og:description" content="From payment microservices to Android TV apps: I build it, ship it and keep it running.">
+  <meta property="og:url" content="https://mbanifawaz.github.io/">
+  <meta property="og:title" content="Munes Bani Fawaz — Choose how to explore">
+  <meta property="og:description" content="Senior Software Engineer. Five ways into one portfolio: classic, a 3D studio, a neon city, a drivable island and a self-playing film.">
   <meta property="og:image" content="https://mbanifawaz.github.io/assets/img/profile.png">
   <meta name="twitter:card" content="summary_large_image">
-
-  <link href="assets/img/favicon.png" rel="icon">
-  <link href="assets/img/apple-touch-icon.png" rel="apple-touch-icon">
-
-  <link href="https://fonts.googleapis.com" rel="preconnect">
-  <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-
-  <link href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/css/site.css" rel="stylesheet">
+  <script type="application/ld+json" id="ld">{"@context":"https://schema.org","@type":"Person","name":"Munes Bani Fawaz","jobTitle":"Senior Software Engineer","url":"https://mbanifawaz.github.io/","image":"https://mbanifawaz.github.io/assets/img/profile.png","sameAs":["https://www.linkedin.com/in/munes-bani-fawaz-799151204","https://github.com/MrGiveItAway-TPK","https://www.youtube.com/@munesbanifawaz"]}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com"><!-- gsap loads as a classic (no-CORS) script -->
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;900&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- root-absolute paths: sw.js serves this page as the offline fallback for any URL -->
+  <link rel="stylesheet" href="/shared/shared.css">
+  <link rel="stylesheet" href="/chooser.css">
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+  <link rel="icon" href="/assets/img/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/img/favicon.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="tint" id="tint" aria-hidden="true"></div>
+  <div class="noise" aria-hidden="true"></div>
 
-<body class="is-loading">
-
-  <!-- Preloader -->
-  <div class="preloader" id="preloader" aria-hidden="true">
-    <div class="preloader-mark">MBF</div>
-    <p class="preloader-code mono">
-      <span class="fn fn-eat">eat<b>()</b>;</span>
-      <span class="fn fn-sleep">sleep<b>()</b>;</span>
-      <span class="fn fn-code">code<b>()</b>;</span>
-      <span class="fn fn-repeat">repeat<b>()</b>;</span>
-    </p>
-    <div class="preloader-bar"><span></span></div>
+  <div class="intro" id="intro" role="dialog" aria-modal="true" aria-label="Start">
+    <button type="button" class="intro-start" id="introStart"><span>Press start</span></button>
+    <button type="button" class="intro-snd mono" id="introSnd" aria-pressed="true">Sound on</button>
+    <small class="intro-note mono">Sound carries into every mode. Change it any time, top right.</small>
   </div>
 
-  <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
-
-  <!-- Nav -->
-  <header class="nav" id="nav">
-    <div class="nav-inner">
-      <a href="#top" class="brand" aria-label="Munes Bani Fawaz, home">
-        <span class="brand-mark">M</span>
-        <span class="brand-name">Munes Bani Fawaz</span>
-      </a>
-      <nav class="nav-links" id="navLinks" aria-label="Main">
-        <a href="#impact">Impact</a>
-        <a href="#work">Work</a>
-        <a href="#experience">Experience</a>
-        <a href="#skills">Skills</a>
-        <a href="#words">Testimonials</a>
-        <a href="#contact">Contact</a>
-        <a href="#" class="nav-cv" data-cv target="_blank" rel="noopener"><i class="bi bi-file-earmark-person"></i> Full CV</a>
-      </nav>
-      <a href="#contact" class="btn btn-primary btn-sm nav-hire">Hire me</a>
-      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
-        <span></span><span></span>
-      </button>
-    </div>
+  <header class="top">
+    <a class="logo" href="/"><b id="logoMark">M</b><span><span id="logoName">Munes Bani Fawaz</span><small id="logoTitle">Senior Software Engineer</small></span></a>
+    <span class="top-right"><span class="top-hint mono">5 ways in · one portfolio</span><button type="button" class="snd mono" id="snd" aria-pressed="true">Sound on</button></span>
   </header>
 
-  <main id="top">
-
-    <!-- Hero -->
-    <section class="hero" id="hero">
-      <canvas class="hero-canvas" id="particles" aria-hidden="true"></canvas>
-      <div class="hero-grid" aria-hidden="true"></div>
-      <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
-
-      <div class="hero-inner container">
-        <div class="hero-copy" id="heroCopy">
-          <a href="#contact" class="pill">
-            <span class="pill-dot"></span> Open to new opportunities
-            <i class="bi bi-arrow-right"></i>
-          </a>
-
-          <h1>
-            I build <span class="grad glitch" data-text="whatever you need">whatever you need</span>
-            and keep it running.
-          </h1>
-
-          <p class="typer mono" aria-label="Roles">
-            <span class="typer-prompt">&gt;</span> <span id="typer">Senior Full Stack Software Engineer</span><span class="typer-caret">_</span>
-          </p>
-
-          <p class="hero-sub">
-            I'm <strong>Munes Bani Fawaz</strong>, a.k.a. <strong>Mr. Automator</strong>. Web platforms, backend services
-            and APIs, apps for phone, watch and TV, AI assistants, games, and the DevOps to run them all.
-            Building software since 2016: <span id="yearsText">10</span> years of systems that keep working through retries, outages and partial failure.
-          </p>
-
-          <div class="hero-actions">
-            <a href="#" class="btn btn-primary" data-cv target="_blank" rel="noopener">
-              <i class="bi bi-file-earmark-person"></i> View full CV
-            </a>
-            <a href="#work" class="btn btn-glass">See my work <i class="bi bi-arrow-down"></i></a>
-          </div>
-
-          <ul class="socials" id="socials" aria-label="Social links"></ul>
-        </div>
-
-        <div class="hero-visual" id="heroVisual">
-          <div class="portrait">
-            <div class="portrait-ring" aria-hidden="true"></div>
-            <img src="assets/img/profile.png" alt="Portrait of Munes Bani Fawaz" width="512" height="512">
-            <div class="portrait-meta">
-              <div>
-                <strong>Munes Bani Fawaz</strong>
-                <span>Amman, Jordan</span>
-              </div>
-              <span class="live"><span class="live-dot"></span>Available</span>
-            </div>
-          </div>
-          <div class="float-chip chip-a"><i class="bi bi-braces"></i> Python · PHP · JS · Kotlin · Dart</div>
-          <div class="float-chip chip-b"><i class="bi bi-phone"></i> Phone · Watch · TV · Web</div>
-          <div class="float-chip chip-c"><i class="bi bi-shield-check"></i> Built to survive failure</div>
-        </div>
-      </div>
-
-      <a href="#impact" class="scroll-cue" aria-label="Scroll down"><span></span></a>
-    </section>
-
-    <!-- Logos -->
-    <section class="logos" aria-label="Companies and clients">
-      <p class="logos-title mono">Trusted by teams and clients at</p>
-      <div class="logos-mask"><div class="logos-track" id="logos"></div></div>
-    </section>
-
-    <!-- Impact -->
-    <section class="section container" id="impact">
-      <header class="section-head">
-        <span class="kicker">Why teams hire me</span>
-        <h2>Impact, <span class="grad">not just code.</span></h2>
-        <p>I take a system from idea to production and own it after launch: architecture, delivery, reviews and the late-night fix.</p>
-      </header>
-
-      <div class="counters">
-        <div class="counter glass spot"><strong data-count="0" id="yearsCount">0</strong><span>Years building software, since 2016</span></div>
-        <div class="counter glass spot"><strong data-count="78">0</strong><span>Projects delivered</span></div>
-        <div class="counter glass spot"><strong data-count="10">0</strong><span>Happy clients</span></div>
-        <div class="counter glass spot"><strong data-count="45">0</strong><span>Hours of support whenever it's needed</span></div>
-      </div>
-
-      <div class="bento">
-        <article class="tile glass spot tile-lg">
-          <div class="tile-icon"><i class="bi bi-safe2"></i></div>
-          <h3>Money that can't be paid twice</h3>
-          <p>Designed a provider-agnostic escrow payments microservice in Laravel (PHP 8.4, MySQL, MongoDB, queued workers): one stable internal API, idempotent money movement and two-way webhooks. Shipped as a ~26-ticket epic without touching the payment flow already carrying live volume.</p>
-          <div class="tile-code mono" aria-hidden="true">
-            <span><b>POST</b> /payouts &nbsp;<i>Idempotency-Key: ord_8841</i></span>
-            <span><b>POST</b> /payouts &nbsp;<i>Idempotency-Key: ord_8841</i></span>
-            <span class="ok">✓ 1 payout · retry safely ignored</span>
-          </div>
-        </article>
-        <article class="tile glass spot">
-          <div class="tile-icon"><i class="bi bi-tv"></i></div>
-          <h3>Phone, watch and TV</h3>
-          <p>Jordan Prayer Times: Flutter on Android, iOS and Wear OS, and native Kotlin on Android TV, with alarms that survive Doze and reschedule themselves.</p>
-        </article>
-        <article class="tile glass spot">
-          <div class="tile-icon"><i class="bi bi-cpu"></i></div>
-          <h3>AI that talks and sees</h3>
-          <p>Luna AI: my own F.R.I.D.A.Y., built twice. V1 talks and sees through the webcam; V2 runs a whole PC by voice and bare hands.</p>
-        </article>
-        <article class="tile glass spot">
-          <div class="tile-icon"><i class="bi bi-cloud-check"></i></div>
-          <h3>DevOps without drama</h3>
-          <p>Moved files to AWS S3, set up RDS high availability with master-replica replication, plus Docker, Helm, ArgoCD and Jenkins.</p>
-        </article>
-        <article class="tile glass spot">
-          <div class="tile-icon"><i class="bi bi-lightning-charge"></i></div>
-          <h3>Mr. Automator</h3>
-          <p>A developer toolbox, a containerized devbox and Bash/Python scripts that turn hours of setup into one command.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- Work -->
-    <section class="section container" id="work">
-      <header class="section-head">
-        <span class="kicker">Case studies</span>
-        <h2>Selected <span class="grad">work.</span></h2>
-        <p>Mobile, fintech, local AI, system-level Android and automation, in Dart, Kotlin, PHP, Python and TypeScript. Then everything else, from 3D and games to ERP and courses.</p>
-      </header>
-
-      <div class="featured" id="featured"></div>
-
-      <div class="work-bar">
-        <h3>All projects</h3>
-        <label class="work-search">
-          <i class="bi bi-search" aria-hidden="true"></i>
-          <input type="search" id="workSearch" placeholder="Search projects, e.g. Kotlin, AI, ERP" aria-label="Search projects" autocomplete="off" spellcheck="false">
-          <kbd aria-hidden="true">/</kbd>
-        </label>
-        <div class="filters" id="filters" role="tablist" aria-label="Filter projects"></div>
-      </div>
-      <div class="work-grid" id="workGrid"></div>
-      <p class="work-empty" id="workEmpty" role="status" aria-live="polite" hidden></p>
-    </section>
-
-    <!-- Services -->
-    <section class="section container" id="services">
-      <header class="section-head">
-        <span class="kicker">What I do</span>
-        <h2>One engineer, <span class="grad">the whole stack.</span></h2>
-        <p>Hire me for a single piece or the entire product. Here's what I build.</p>
-      </header>
-      <div class="services">
-        <article class="glass spot"><i class="bi bi-window-stack"></i><h3>Full-Stack Web</h3><p>Web apps and sites in React, Angular, Vue.js, Laravel and plain HTML/CSS/JS, from landing pages to internal tools.</p></article>
-        <article class="glass spot"><i class="bi bi-hdd-stack"></i><h3>Backend Services &amp; APIs</h3><p>FastAPI, Flask, Laravel and Node.js services with REST APIs, webhooks and queues, plus banking and payment integrations.</p></article>
-        <article class="glass spot"><i class="bi bi-phone"></i><h3>Mobile, TV &amp; Games</h3><p>Flutter and native Kotlin apps for phone, Wear OS and Android TV, and games in Unity and Unreal Engine.</p></article>
-        <article class="glass spot"><i class="bi bi-diagram-3"></i><h3>ERP &amp; Business Systems</h3><p>Frappe/ERPNext modules, upgrades, document generation, sync modules and custom workflows.</p></article>
-        <article class="glass spot"><i class="bi bi-cloud-arrow-up"></i><h3>DevOps &amp; Cloud</h3><p>Docker, Helm, ArgoCD, Jenkins, NGINX, Cloudflare and AWS (S3, RDS), from environments to production pipelines.</p></article>
-        <article class="glass spot"><i class="bi bi-robot"></i><h3>Automation &amp; AI</h3><p>Bash and Python automation, bots, scraping, monitoring and AI assistants built on modern LLM and voice APIs.</p></article>
-      </div>
-    </section>
-
-    <!-- Experience -->
-    <section class="section container" id="experience">
-      <header class="section-head section-head-row">
-        <div>
-          <span class="kicker">Career</span>
-          <h2>Experience <span class="grad">&amp; résumé.</span></h2>
-          <p id="summary"></p>
-        </div>
-        <a href="#" class="btn btn-primary" data-cv target="_blank" rel="noopener">
-          <i class="bi bi-file-earmark-arrow-down"></i> Full CV &amp; download
-        </a>
-      </header>
-
-      <div class="exp-grid">
-        <ol class="timeline" id="timeline"></ol>
-
-        <aside class="exp-side">
-          <div class="glass side-card">
-            <h3 class="side-title"><i class="bi bi-person-vcard"></i> At a glance</h3>
-            <ul class="facts">
-              <li><span>Based in</span>Amman, Jordan</li>
-              <li><span>Birthday</span>4 Sep 1998</li>
-              <li><span>Age</span><b id="age">—</b></li>
-              <li><span>Nationality</span>Jordanian</li>
-              <li><span>Degree</span>B.Sc. Software Engineering</li>
-              <li><span>Website</span><a href="https://www.mbanifawaz.com" target="_blank" rel="noopener">mbanifawaz.com</a></li>
-              <li><span>Email</span><a href="mailto:m.banifawaz@outlook.com">m.banifawaz@outlook.com</a></li>
-              <li><span>Phone</span><a href="tel:+962789336602">+962 789 336 602</a></li>
-              <li><span>Freelance</span><b class="ok">Available</b></li>
-            </ul>
-          </div>
-          <div class="glass side-card">
-            <h3 class="side-title"><i class="bi bi-translate"></i> Languages</h3>
-            <ul class="langs">
-              <li><span>Arabic</span><em>Native</em><i style="--w:100%"></i></li>
-              <li><span>English</span><em>Fluent</em><i style="--w:90%"></i></li>
-              <li><span>German</span><em>Intermediate</em><i style="--w:55%"></i></li>
-            </ul>
-          </div>
-          <div class="glass side-card">
-            <h3 class="side-title"><i class="bi bi-trophy"></i> Accomplishments</h3>
-            <ul class="accomplish">
-              <li>Built the Jordan Prayer Times app</li>
-              <li>Designed and published the Cubic Maze Runner game</li>
-              <li>Created the Philadelphia University Forms project</li>
-              <li>Developed the Mecca School website (Abha, KSA)</li>
-            </ul>
-          </div>
-          <div class="glass side-card">
-            <h3 class="side-title"><i class="bi bi-mortarboard"></i> Education</h3>
-            <ul class="edu" id="education"></ul>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- Skills -->
-    <section class="section container" id="skills">
-      <header class="section-head">
-        <span class="kicker">Toolbox</span>
-        <h2>Skills <span class="grad">&amp; stack.</span></h2>
-        <p>The languages, frameworks and platforms I ship with, and how deep I go in each.</p>
-      </header>
-      <div class="skills glass" id="skillsList"></div>
-    </section>
-
-    <!-- Testimonials -->
-    <section class="section container" id="words">
-      <header class="section-head section-head-row">
-        <div>
-          <span class="kicker">Testimonials</span>
-          <h2>What people <span class="grad">say.</span></h2>
-        </div>
-        <div class="carousel-btns">
-          <button class="icon-btn" id="prevQuote" aria-label="Previous testimonial"><i class="bi bi-arrow-left"></i></button>
-          <button class="icon-btn" id="nextQuote" aria-label="Next testimonial"><i class="bi bi-arrow-right"></i></button>
-        </div>
-      </header>
-      <div class="quotes" id="quotes"></div>
-      <div class="dots" id="quoteDots" role="tablist" aria-label="Choose testimonial"></div>
-    </section>
-
-    <!-- Contact -->
-    <section class="section container" id="contact">
-      <div class="contact glass">
-        <canvas class="matrix" id="matrix" aria-hidden="true"></canvas>
-        <div class="contact-copy">
-          <span class="kicker">Contact</span>
-          <h2>Got something to build? <span class="grad">Let's talk.</span></h2>
-          <p>A role, a freelance project or just a question. I reply fast.</p>
-          <ul class="contact-list">
-            <li><i class="bi bi-envelope"></i><a href="mailto:m.banifawaz@outlook.com">m.banifawaz@outlook.com</a></li>
-            <li><i class="bi bi-telephone"></i><a href="tel:+962789336602">+962 789 336 602</a></li>
-            <li><i class="bi bi-whatsapp"></i><a href="https://wa.me/962789336602" target="_blank" rel="noopener">Chat on WhatsApp</a></li>
-            <li><i class="bi bi-geo-alt"></i><span>Hijaz Towers, Mecca St., Amman</span></li>
-          </ul>
-          <a href="#" class="btn btn-glass" data-cv target="_blank" rel="noopener"><i class="bi bi-file-earmark-person"></i> View full CV</a>
-        </div>
-
-        <form id="contact-form" class="form" novalidate>
-          <div class="row2">
-            <label>Name<input type="text" id="name-field" name="name" required autocomplete="name" placeholder="Your name"></label>
-            <label>Email<input type="email" id="email-field" name="email" required autocomplete="email" placeholder="you@company.com"></label>
-          </div>
-          <label>Subject<input type="text" id="subject-field" name="subject" required placeholder="Role, project or question"></label>
-          <label>Message<textarea id="message-field" name="message" rows="5" required placeholder="Tell me a bit about it"></textarea></label>
-          <div class="form-foot">
-            <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
-            <button type="submit" class="btn btn-primary">Send message <i class="bi bi-send"></i></button>
-          </div>
-        </form>
-      </div>
-    </section>
+  <main class="hud">
+    <div class="hud-left">
+      <div class="kicker mono"><span id="idx">01</span> / 05 · <span id="tag">Read</span></div>
+      <h1 class="title" id="title"><span class="sr" id="titleName">Classic</span><span id="titleGlyphs" aria-hidden="true">Classic</span></h1>
+      <p class="desc" id="desc">The original site. Clean and quick, with everything on one page.</p>
+      <div class="meta mono" id="meta"><span>One page</span><span>Fastest</span><span>Any device</span></div>
+      <p class="resume mono" id="resume" hidden></p>
+      <a class="enter btn primary" id="enter" href="/classic/"><span id="enterText">Open the classic site</span><kbd aria-hidden="true">↵</kbd></a>
+    </div>
+    <nav class="picker" aria-label="Choose a mode">
+      <!-- real links, so the modes work without JavaScript, for crawlers and for middle/ctrl-click; chooser.js enhances them -->
+      <ol id="list">
+        <li><a href="/classic/" data-i="0" style="--c:#e2e8f0" aria-current="true"><span class="n">01</span>Classic</a></li>
+        <li><a href="/studio/" data-i="1" style="--c:#8b5cf6" aria-current="false"><span class="n">02</span>Studio</a></li>
+        <li><a href="/city/" data-i="2" style="--c:#fb7185" aria-current="false"><span class="n">03</span>City</a></li>
+        <li><a href="/drive/" data-i="3" style="--c:#22d3ee" aria-current="false"><span class="n">04</span>Drive</a></li>
+        <li><a href="/film/" data-i="4" style="--c:#fbbf24" aria-current="false"><span class="n">05</span>Film</a></li>
+      </ol>
+    </nav>
+    <p class="keys mono" id="keys">← → choose · Enter to start</p>
   </main>
+  <p class="sr" id="status" role="status" aria-live="polite"></p>
+  <span class="lite mono" id="lite" aria-hidden="true" hidden>lite mode</span>
 
-  <!-- Easter egg: the daily loop -->
-  <section class="loop container" aria-label="The daily loop">
-    <div class="loop-card glass">
-      <div class="loop-bar mono" aria-hidden="true"><i></i><i></i><i></i><span>life.js</span></div>
-      <pre class="loop-code mono"><span class="kw">while</span> (<span class="var">alive</span>) {
-  <span class="fn fn-eat" data-step="0"><i class="bi bi-cup-hot-fill"></i>eat<b>()</b>;</span>
-  <span class="fn fn-sleep" data-step="1"><i class="bi bi-moon-stars-fill"></i>sleep<b>()</b>;</span>
-  <span class="fn fn-code" data-step="2"><i class="bi bi-code-slash"></i>code<b>()</b>;</span>
-  <span class="fn fn-repeat" data-step="3"><i class="bi bi-arrow-repeat"></i>repeat<b>()</b>;</span>
-}</pre>
-    </div>
-  </section>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <noscript><style>.keys, .intro, #gl { display: none; }</style></noscript><!-- the Enter button and mode links work without JS -->
 
-  <footer class="footer container">
-    <div>
-      <strong>© <span id="year"></span> MBANIFAWAZ™</strong>
-      <span>Munes Bani Fawaz, Senior Full Stack Software Engineer</span>
-    </div>
-    <ul class="socials socials-sm" id="footerSocials"></ul>
-  </footer>
-
-  <!-- Floating dock: sound, WhatsApp, call, back to top -->
-  <div class="dock" id="dock" aria-label="Quick actions">
-    <div class="dock-extra" id="dockExtra">
-      <button class="dock-btn" id="soundToggle" aria-label="Play background music" aria-pressed="false"><i class="bi bi-volume-mute-fill"></i></button>
-      <a class="dock-btn" href="tel:+962789336602" aria-label="Call"><i class="bi bi-telephone-fill"></i></a>
-    </div>
-    <button class="dock-btn dock-more" id="dockMore" aria-label="More quick actions" aria-expanded="false" aria-controls="dockExtra"><i class="bi bi-three-dots"></i></button>
-    <a class="dock-btn dock-wa" href="https://wa.me/962789336602" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="bi bi-whatsapp"></i></a>
-    <a class="dock-btn dock-top" href="#top" id="toTop" aria-label="Back to top"><i class="bi bi-arrow-up"></i></a>
-  </div>
-  <audio id="bgAudio" src="assets/audio/background.mp3" loop preload="none"></audio>
-
-  <!-- Project modal -->
-  <dialog class="modal" id="modal" aria-labelledby="modalTitle">
-    <div class="modal-top">
-      <span class="mono" id="modalCount"></span>
-      <div class="modal-nav">
-        <button class="icon-btn" id="modalPrev" aria-label="Previous project"><i class="bi bi-chevron-left"></i></button>
-        <button class="icon-btn" id="modalNext" aria-label="Next project"><i class="bi bi-chevron-right"></i></button>
-        <button class="icon-btn" id="modalClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
-      </div>
-    </div>
-    <div class="modal-media" id="modalMedia"></div>
-    <div class="speed" id="speed" hidden>
-      <span class="mono">Speed</span>
-      <button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button>
-    </div>
-    <div class="modal-body">
-      <span class="kicker" id="modalCat"></span>
-      <h3 id="modalTitle"></h3>
-      <dl class="modal-meta" id="modalMeta"></dl>
-      <ul class="checks" id="modalHighlights"></ul>
-      <div class="modal-desc" id="modalDesc"></div>
-      <div class="modal-versions" id="modalVersions" hidden></div>
-      <div class="modal-links" id="modalLinks"></div>
-    </div>
-  </dialog>
-
-  <script src="assets/vendor/email/email.min.js"></script>
-  <script src="assets/js/site.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
+  <script type="module" src="/chooser.js"></script>
 </body>
 </html>

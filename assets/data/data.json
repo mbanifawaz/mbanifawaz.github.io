@@ -1,4 +1,154 @@
 {
+  "profile": {
+    "name": "Munes Bani Fawaz",
+    "shortName": "Munes",
+    "initials": "MBF",
+    "alias": "Mr. Automator",
+    "brand": "MBANIFAWAZ™",
+    "title": "Senior Software Engineer",
+    "titleLong": "Senior Full Stack Software Engineer",
+    "status": "Senior Software Engineer · ERP Squad Lead at Syarah",
+    "availability": "Open to new opportunities",
+    "available": true,
+    "freelance": "Available",
+    "headline": {
+      "text": "I build whatever you need and keep it running.",
+      "highlight": "whatever you need"
+    },
+    "roles": [
+      "Senior Full Stack Software Engineer",
+      "Backend & API Engineer",
+      "Mobile Developer · Flutter & Kotlin",
+      "DevOps Engineer",
+      "AI & Automation Builder",
+      "Game Developer · Unity",
+      "Team Lead & Mentor"
+    ],
+    "intro": "Web platforms, backend services and APIs, apps for phone, watch and TV, AI assistants, games, and the DevOps to run them all.",
+    "statement": "I take a system from idea to production and own it after launch: architecture, delivery, reviews and the late-night fix.",
+    "now": "Today I lead the ERP squad at Syarah: ERPNext/Frappe and the services around it, code reviews and mentoring.",
+    "outside": "Outside work I build prayer-time alarms that survive Doze, a 3D Quran, a living AI assistant, and a lot more.",
+    "since": 2016,
+    "location": "Amman, Jordan",
+    "city": "Amman",
+    "office": "Hijaz Towers, Mecca St., Amman",
+    "website": "https://www.mbanifawaz.com",
+    "degree": "B.Sc. Software Engineering",
+    "phoneDisplay": "+962 789 336 602",
+    "contactNote": "A role, a freelance project or just a question. I reply fast.",
+    "stats": [
+      {
+        "label": "Happy clients",
+        "value": 10
+      },
+      {
+        "label": "Hours of support whenever it's needed",
+        "value": 45
+      }
+    ],
+    "chips": [
+      {
+        "icon": "bi bi-braces",
+        "text": "Python · PHP · JS · Kotlin · Dart"
+      },
+      {
+        "icon": "bi bi-phone",
+        "text": "Phone · Watch · TV · Web"
+      },
+      {
+        "icon": "bi bi-shield-check",
+        "text": "Built to survive failure"
+      }
+    ],
+    "impact": [
+      {
+        "icon": "bi bi-safe2",
+        "title": "Money that can't be paid twice",
+        "wide": true,
+        "text": "Designed a provider-agnostic escrow payments microservice in Laravel (PHP 8.4, MySQL, MongoDB, queued workers): one stable internal API, idempotent money movement and two-way webhooks. Shipped as a ~26-ticket epic without touching the payment flow already carrying live volume.",
+        "code": [
+          "<b>POST</b> /payouts &nbsp;<i>Idempotency-Key: ord_8841</i>",
+          "<b>POST</b> /payouts &nbsp;<i>Idempotency-Key: ord_8841</i>"
+        ],
+        "codeResult": "✓ 1 payout · retry safely ignored"
+      },
+      {
+        "icon": "bi bi-tv",
+        "title": "Phone, watch and TV",
+        "text": "Jordan Prayer Times: Flutter on Android, iOS and Wear OS, and native Kotlin on Android TV, with alarms that survive Doze and reschedule themselves."
+      },
+      {
+        "icon": "bi bi-cpu",
+        "title": "AI that talks and sees",
+        "text": "Luna AI: my own F.R.I.D.A.Y., built twice. V1 talks and sees through the webcam; V2 runs a whole PC by voice and bare hands."
+      },
+      {
+        "icon": "bi bi-cloud-check",
+        "title": "DevOps without drama",
+        "text": "Moved files to AWS S3, set up RDS high availability with master-replica replication, plus Docker, Helm, ArgoCD and Jenkins."
+      },
+      {
+        "icon": "bi bi-lightning-charge",
+        "title": "Mr. Automator",
+        "text": "A developer toolbox, a containerized devbox and Bash/Python scripts that turn hours of setup into one command."
+      }
+    ],
+    "services": [
+      {
+        "icon": "bi bi-window-stack",
+        "title": "Full-Stack Web",
+        "text": "Web apps and sites in React, Angular, Vue.js, Laravel and plain HTML/CSS/JS, from landing pages to internal tools."
+      },
+      {
+        "icon": "bi bi-hdd-stack",
+        "title": "Backend Services & APIs",
+        "text": "FastAPI, Flask, Laravel and Node.js services with REST APIs, webhooks and queues, plus banking and payment integrations."
+      },
+      {
+        "icon": "bi bi-phone",
+        "title": "Mobile, TV & Games",
+        "text": "Flutter and native Kotlin apps for phone, Wear OS and Android TV, and games in Unity and Unreal Engine."
+      },
+      {
+        "icon": "bi bi-diagram-3",
+        "title": "ERP & Business Systems",
+        "text": "Frappe/ERPNext modules, upgrades, document generation, sync modules and custom workflows."
+      },
+      {
+        "icon": "bi bi-cloud-arrow-up",
+        "title": "DevOps & Cloud",
+        "text": "Docker, Helm, ArgoCD, Jenkins, NGINX, Cloudflare and AWS (S3, RDS), from environments to production pipelines."
+      },
+      {
+        "icon": "bi bi-robot",
+        "title": "Automation & AI",
+        "text": "Bash and Python automation, bots, scraping, monitoring and AI assistants built on modern LLM and voice APIs."
+      }
+    ],
+    "languages": [
+      {
+        "name": "Arabic",
+        "level": "Native",
+        "percent": 100
+      },
+      {
+        "name": "English",
+        "level": "Fluent",
+        "percent": 90
+      },
+      {
+        "name": "German",
+        "level": "Intermediate",
+        "percent": 55
+      }
+    ],
+    "accomplishments": [
+      "Built the Jordan Prayer Times app",
+      "Designed and published the Cubic Maze Runner game",
+      "Created the Philadelphia University Forms project",
+      "Developed the Mecca School website (Abha, KSA)"
+    ]
+  },
   "links": [
     {
       "href": "https://www.linkedin.com/in/munes-bani-fawaz-799151204",
@@ -55,10 +205,6 @@
       {
         "name": "SQL/MySQL",
         "level": 100
-      },
-      {
-        "name": "VB",
-        "level": 60
       },
       {
         "name": "Visual Basic",

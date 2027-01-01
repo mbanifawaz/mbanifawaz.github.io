@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Munes Bani Fawaz — Studio</title>
+  <meta name="description" content="Munes Bani Fawaz, a.k.a. Mr. Automator: web platforms, backend services, apps for phone, watch and TV, AI assistants, and the DevOps to keep them running.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/shared.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+  <meta name="theme-color" content="#05060a">
+  <link rel="icon" href="../assets/img/favicon.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+  <link rel="canonical" href="https://mbanifawaz.github.io/studio/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Munes Bani Fawaz — Studio">
+  <meta property="og:description" content="A scroll-driven 3D portfolio: projects, career, skills and recommendations of Munes Bani Fawaz, Senior Software Engineer.">
+  <meta property="og:url" content="https://mbanifawaz.github.io/studio/">
+  <meta property="og:image" content="https://mbanifawaz.github.io/assets/img/profile.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/img/favicon.ico" sizes="any">
+</head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div id="loader" aria-hidden="true">
+    <div class="in"><span id="pct">0</span><div class="bar"><i></i></div><small>Building the world</small></div>
+  </div>
+  <div id="cursor" aria-hidden="true"></div><div id="ring" aria-hidden="true"></div>
+
+  <nav aria-label="Sections">
+    <div class="wrap">
+      <a class="logo" href="#hero"><i>M</i><span>Munes Bani Fawaz</span></a>
+      <ul id="menu">
+        <li><a href="#about">About</a></li>
+        <li><a href="#work">Work</a></li>
+        <li><a href="#archive">Projects</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li><a href="#path">Path</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+      <span class="nav-end"><a class="btn small" href="../" title="Choose another way to explore">Switch mode</a><a class="btn small primary" href="#contact">Hire me</a><button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="sheet" aria-label="Open menu"><i></i><i></i></button></span>
+    </div>
+  </nav>
+  <div id="sheet" class="sheet" role="navigation" aria-label="Menu" data-lenis-prevent inert>
+    <ul>
+      <li><a href="#about">About</a></li>
+      <li><a href="#work">Work</a></li>
+      <li><a href="#archive">Projects</a></li>
+      <li><a href="#skills">Skills</a></li>
+      <li><a href="#path">Path</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <div class="sheet-end"><a class="btn small" href="../">Switch mode</a><a class="btn small" href="../classic/">Classic site</a></div>
+  </div>
+  <div id="hud" aria-hidden="true"><i><b id="hudBar"></b></i><span class="mono" id="hudText">01 / 05 · Intro</span></div>
+
+  <main>
+    <header id="hero" class="chapter">
+      <div class="wrap">
+        <span class="eyebrow rv"><i></i>Senior Software Engineer · ERP Squad Lead at Syarah</span>
+        <h1>
+          <span class="ln split">I build</span>
+          <span class="ln split"><span class="grad">whatever</span></span>
+          <span class="ln split"><span class="grad">you need</span></span>
+          <span class="ln split">and keep it running.</span>
+        </h1>
+        <p class="lede rv">I'm <b>Munes Bani Fawaz</b>, a.k.a. <b>Mr. Automator</b>. Web platforms, backend services and APIs, apps for phone, watch and TV, AI assistants, games, and the DevOps to run them all.</p>
+        <div class="btns rv">
+          <a class="btn primary magnetic" href="#work"><span>See my work</span><span aria-hidden="true">↓</span></a>
+          <a class="btn magnetic" id="cvLink" href="#" target="_blank" rel="noopener"><span>View full CV</span><span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="scrollcue" aria-hidden="true"><i></i>Scroll</div>
+    </header>
+
+    <section id="about" class="chapter">
+      <div class="wrap">
+        <h2 class="sr">About me</h2>
+        <div class="kicker" aria-hidden="true">About</div>
+        <p id="statement">Building software since 2016. I take a system from idea to production and own it after launch: architecture, delivery, reviews and the late-night fix.</p>
+        <p class="small">Today I lead the ERP squad at Syarah: ERPNext/Frappe and the services around it, code reviews and mentoring. Outside work, prayer-time alarms that survive Doze, a 3D Quran, a living AI assistant, and a lot more.</p>
+        <p class="small summary" id="summary"></p>
+      </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true"><div class="row" id="marquee"></div></div>
+
+    <section id="work">
+      <div class="work-ui">
+        <div class="wrap work-top">
+          <h2>Selected <span class="grad">work</span></h2>
+          <span class="count mono" id="workCount"></span>
+        </div>
+        <div class="wrap caption" id="caption">
+          <span class="cat mono" id="capCat"></span>
+          <h3 id="capTitle"></h3>
+          <p id="capDesc"></p>
+          <div class="chips" id="capStack"></div>
+          <button type="button" class="btn small primary" id="capLink" aria-describedby="capTitle"><span>Open case study</span><span aria-hidden="true">→</span></button>
+        </div>
+        <p class="sr" id="capLive" aria-live="polite" aria-atomic="true"></p>
+        <div class="dots" id="dots" role="group" aria-label="Featured projects"></div>
+        <p class="hint mono">Scroll to turn · open the front card for the full story</p>
+      </div>
+    </section>
+
+    <section id="impact" class="chapter">
+      <div class="wrap">
+        <div class="kicker">Impact</div>
+        <h2>Numbers, <span class="grad">not adjectives.</span></h2>
+        <div class="grid" id="nums"></div>
+      </div>
+    </section>
+
+    <section id="archive" class="block">
+      <div class="wrap">
+        <div class="kicker">Every project</div>
+        <h2>All <span class="grad">projects</span></h2>
+        <div id="archiveBox"></div>
+      </div>
+    </section>
+
+    <section id="skills" class="block">
+      <div class="wrap">
+        <div class="kicker">Skills</div>
+        <h2>The <span class="grad">toolbox</span></h2>
+        <div id="skillsBox"></div>
+      </div>
+    </section>
+
+    <section id="path" class="block">
+      <div class="wrap">
+        <div class="kicker">Experience</div>
+        <h2>The path <span class="grad">so far</span></h2>
+        <div id="xpBox"></div>
+        <h3 class="sub">Education</h3>
+        <div id="eduBox"></div>
+      </div>
+    </section>
+
+    <section id="reviews" class="block">
+      <div class="wrap">
+        <div class="kicker">Recommendations</div>
+        <h2>What people <span class="grad">say</span></h2>
+        <div id="tmBox"></div>
+      </div>
+    </section>
+
+    <section id="contact" class="chapter">
+      <div class="wrap">
+        <h2>
+          <span class="ln split">Let's build</span>
+          <span class="ln split">something that</span>
+          <span class="ln split"><span class="grad">keeps running.</span></span>
+        </h2>
+        <p class="cta-sub">A role, a freelance project or just a question. I reply fast.</p>
+        <div class="ct-quick"><button type="button" class="btn small" id="copyMail"><span id="copyMailLabel">Copy email</span><span class="mono addr" id="copyMailAddr"></span></button><span class="sr" id="copyStatus" role="status"></span></div>
+        <div id="ctBox" class="ct-wrap"></div>
+        <footer><span>© <span id="year"></span> <span id="footName">Munes Bani Fawaz</span></span><span><a href="../">Switch mode</a> · <a href="../classic/">Classic site</a></span></footer>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/ScrollTrigger.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/SplitText.min.js"></script>
+  <script src="https://unpkg.com/lenis@1.3.4/dist/lenis.min.js"></script>
+  <script>
+    // Safety net: if the 3D module fails (no WebGL, a CDN down) the content must not stay locked behind the loader.
+    (function () {
+      var freed = false;
+      function free() { var l0 = document.getElementById('loader'); if (freed || (l0 && l0.hasAttribute('data-error'))) return; freed = true; var l = document.getElementById('loader'); if (l) l.remove(); document.body.classList.remove('loading'); }
+      addEventListener('error', function (e) { if (document.getElementById('loader') && (!e.filename || /studio\/main\.js|three|jsdelivr/.test(e.filename))) free(); });
+      addEventListener('unhandledrejection', function () { if (document.getElementById('loader')) free(); });
+      setTimeout(function () { if (document.getElementById('loader')) free(); }, 15000);
+    })();
+  </script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

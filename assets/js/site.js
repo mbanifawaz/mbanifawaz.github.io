@@ -3,8 +3,18 @@
   'use strict';
 
   const DEFAULT_CV = 'https://mrgiveitaway-tpk.github.io/C.V/';
+  // The page can live in any folder (it sits in /classic/ now), so data paths resolve against the site root,
+  // worked out from where this script is served: assets/js/site.js -> ../../
+  const ROOT = new URL('../../', document.currentScript.src).href;
+  const rooted = v => {
+    if (typeof v === 'string') return v.startsWith('assets/') ? ROOT + v : v.replace(/(["'(])assets\//g, `$1${ROOT}assets/`);
+    if (Array.isArray(v)) return v.map(rooted);
+    if (v && typeof v === 'object') { for (const k in v) v[k] = rooted(v[k]); return v; }
+    return v;
+  };
   const PREVIEW_RATE = 4; // card previews play fast, like the old site
-  const ROLES = [
+  // Rotating titles for the hero typewriter: replaced by profile.roles from data.json once it loads.
+  let ROLES = [
     'Senior Full Stack Software Engineer',
     'Backend & API Engineer',
     'Mobile Developer · Flutter & Kotlin',
@@ -52,16 +62,8 @@
   const preloaderReady = new Promise(r => setTimeout(r, firstVisit && !reduceMotion ? 900 : 0));
 
   /* ---------- Static bits ---------- */
-  const now = new Date();
-  $('#year').textContent = now.getFullYear();
-  const birth = new Date(1998, 8, 4);
-  let age = now.getFullYear() - birth.getFullYear();
-  if (now < new Date(now.getFullYear(), birth.getMonth(), birth.getDate())) age--;
-  $('#age').textContent = age;
-  // Building software since 2016 (university projects onwards)
-  const years = now.getFullYear() - 2016;
-  $('#yearsCount').dataset.count = years;
-  $('#yearsText').textContent = years;
+  // Name, years, age, counters, facts and contact details come from data.json (profile): see applyProfile.
+  $('#year').textContent = new Date().getFullYear();
 
   /* ---------- Nav ---------- */
   const nav = $('#nav');
@@ -125,6 +127,7 @@
   if (!reduceMotion) {
     let role = 0, chars = ROLES[0].length, deleting = true;
     const tick = () => {
+      role %= ROLES.length; // the list can change when data.json arrives
       const text = ROLES[role];
       chars += deleting ? -1 : 1;
       typer.textContent = text.slice(0, chars);
@@ -274,15 +277,18 @@
   };
 
   /* ---------- Data ---------- */
-  fetch('assets/data/data.json')
-    .then(r => r.json())
-    .then(render)
+  // shared/data.js builds the profile (name, roles, facts, contact...) the same way for every mode
+  Promise.all([
+    fetch(ROOT + 'assets/data/data.json').then(r => r.json()).then(rooted),
+    import(ROOT + 'shared/data.js').catch(err => { console.error('Could not load shared/data.js', err); return null; })
+  ])
+    .then(([data, shared]) => render(data, shared))
     .catch(err => {
       console.error('Could not load data.json', err);
       hidePreloader();
     });
 
-  function render(data) {
+  function render(data, shared) {
     const config = data.config || {};
     if (Number(config.maintenance_mode) === 1) {
       document.body.innerHTML = '';
@@ -297,6 +303,7 @@
 
     const cv = config.cv_url || DEFAULT_CV;
     $$('[data-cv]').forEach(a => { a.href = cv; });
+    if (shared) applyProfile(shared.buildProfile(data), data);
 
     const resume = data.resume || {};
     const portfolio = data.portfolio || { filters: [], items: [] };
@@ -309,6 +316,11 @@
     renderEducation(resume.education || []);
     renderSkills(data.skills?.data || []);
     renderQuotes(data.testimonials || []);
+    // without shared/data.js the counters in the HTML still get the live numbers
+    if (!shared) {
+      const pc = $('#projectsCount'); if (pc && data.portfolio?.items?.length) pc.dataset.count = data.portfolio.items.length;
+      const yc = $('#yearsCount'); if (yc) yc.dataset.count = yc.textContent = new Date().getFullYear() - (Number(data.profile?.since) || 2016);
+    }
 
     reveal($$('.section-head, .counter, .tile, .services article, .job, .side-card, .contact, .work-bar'));
     const skills = $('#skillsList');
@@ -323,9 +335,121 @@
     if (target) target.scrollIntoView({ behavior: 'instant' });
   }
 
+  /* ---------- Profile: everything about the person, from data.json ---------- */
+  function applyProfile(p, data) {
+    const text = (sel, v) => { const n = $(sel); if (n && v != null && v !== '') n.textContent = v; };
+    const fill = (node, nodes) => { if (node) node.replaceChildren(...nodes); };
+
+    document.title = `${p.name} — ${p.titleLong}`;
+    text('#preMark', p.initials);
+    $('#brand')?.setAttribute('aria-label', `${p.name}, home`);
+    text('#brandMark', p.name.charAt(0));
+    text('#brandName', p.name);
+
+    // hero
+    const pill = $('#pill');
+    if (pill) {
+      const t = [...pill.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+      if (t) t.textContent = ` ${p.availability} `;
+      if (!p.availability) pill.style.display = 'none';
+    }
+    const h = p.headline, h1 = $('#headline');
+    if (h1 && h.text) {
+      h1.replaceChildren();
+      if (h.highlight) {
+        h1.append(h.before ? `${h.before} ` : '', el('span', { class: 'grad glitch', 'data-text': h.highlight, text: h.highlight }), h.after ? ` ${h.after}` : '');
+      } else h1.textContent = h.text;
+    }
+    if (p.roles.length) {
+      const untouched = $('#typer').textContent === ROLES[0]; // the typewriter has not started yet (or never will)
+      ROLES = p.roles;
+      if (untouched) $('#typer').textContent = ROLES[0];
+    }
+    fill($('#heroSub'), [
+      "I'm ", el('strong', { text: p.name }), ...(p.alias ? [', a.k.a. ', el('strong', { text: p.alias })] : []), `. ${p.intro}`,
+      ` Building software since ${p.since}: `, el('span', { id: 'yearsText', text: p.years }),
+      ' years of systems that keep working through retries, outages and partial failure.'
+    ]);
+    const img = $('#portrait'); if (img) img.alt = `Portrait of ${p.name}`;
+    text('#portraitName', p.name);
+    text('#portraitPlace', p.location);
+    const live = $('#portraitLive'); if (live && !p.available) live.style.display = 'none';
+    const chipEls = $$('[data-chip]');
+    if (p.chips.length) chipEls.forEach((c, i) => {
+      const chip = p.chips[i];
+      if (!chip) { c.remove(); return; }
+      c.replaceChildren(...(chip.icon ? [el('i', { class: chip.icon }), ' '] : []), chip.text);
+    });
+
+    // impact: counters (years and projects are worked out, the rest are profile.stats) and the tiles
+    text('#impactIntro', p.statement);
+    const items = data.portfolio?.items || [];
+    const counters = [
+      [p.years, `Years building software, since ${p.since}`],
+      [items.length, 'Projects delivered'],
+      ...p.stats.map(s => [s.value, s.label])
+    ];
+    const box = $('#counters');
+    if (box) {
+      fill(box, counters.map(([n, label]) => el('div', { class: 'counter glass spot' }, [
+        el('strong', { 'data-count': n, text: '0' }), el('span', { text: label })
+      ])));
+      $$('[data-count]', box).forEach(c => counterWatcher.observe(c));
+    }
+    if (p.impact.length) fill($('#bento'), p.impact.map(t => el('article', { class: `tile glass spot${t.wide ? ' tile-lg' : ''}` }, [
+      el('div', { class: 'tile-icon' }, el('i', { class: t.icon })),
+      el('h3', { text: t.title }),
+      el('p', { text: t.text }),
+      t.code.length || t.codeResult ? el('div', { class: 'tile-code mono', 'aria-hidden': 'true' }, [
+        ...t.code.map(c => el('span', { html: c })), // authored HTML in data.json, like project descriptions
+        t.codeResult ? el('span', { class: 'ok', text: t.codeResult }) : null
+      ]) : null
+    ])));
+    if (p.services.length) fill($('#servicesList'), p.services.map(s => el('article', { class: 'glass spot' }, [
+      el('i', { class: s.icon }), el('h3', { text: s.title }), el('p', { text: s.text })
+    ])));
+
+    // at a glance
+    const link = (href, label, ext) => el('a', { href, text: label, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null });
+    const tel = p.phoneDigits ? `tel:+${p.phoneDigits}` : '';
+    const facts = [
+      ['Based in', p.location],
+      ['Birthday', p.birthdayText],
+      ['Age', p.age != null ? el('b', { id: 'age', text: p.age }) : ''],
+      ['Nationality', p.nationality],
+      ['Degree', p.degree],
+      ['Website', p.website ? link(p.website, p.websiteLabel, true) : ''],
+      ['Email', p.email ? link(`mailto:${p.email}`, p.email) : ''],
+      ['Phone', tel ? link(tel, p.phoneDisplay) : ''],
+      ['Freelance', p.freelance ? el('b', { class: 'ok', text: p.freelance }) : '']
+    ].filter(([, v]) => v);
+    fill($('#facts'), facts.map(([k, v]) => el('li', {}, [el('span', { text: k }), v])));
+    if (p.languages.length) fill($('#langs'), p.languages.map(l => el('li', {}, [
+      el('span', { text: l.name }), el('em', { text: l.level }), el('i', { style: `--w:${l.percent}%` })
+    ])));
+    if (p.accomplishments.length) fill($('#accomplish'), p.accomplishments.map(a => el('li', { text: a })));
+
+    // contact, footer and the quick-action dock
+    text('#contactNote', p.contactNote);
+    const row = (icon, child) => el('li', {}, [el('i', { class: icon }), child]);
+    fill($('#contactList'), [
+      p.email && row('bi bi-envelope', link(`mailto:${p.email}`, p.email)),
+      tel && row('bi bi-telephone', link(tel, p.phoneDisplay)),
+      p.whatsapp && row('bi bi-whatsapp', link(p.whatsapp, 'Chat on WhatsApp', true)),
+      p.office && row('bi bi-geo-alt', el('span', { text: p.office }))
+    ].filter(Boolean));
+    const fb = $('#footerBrand');
+    if (fb) fb.replaceChildren('© ', el('span', { id: 'year', text: new Date().getFullYear() }), ` ${p.brand}`);
+    text('#footerLine', `${p.name}, ${p.titleLong}`);
+    const call = $('#dockCall'); if (call) { if (tel) call.href = tel; else call.style.display = 'none'; }
+    const wa = $('#dockWa'); if (wa) { if (p.whatsapp) wa.href = p.whatsapp; else wa.style.display = 'none'; }
+  }
+
+  const SOCIAL_NAMES = { linkedin: 'LinkedIn', github: 'GitHub', youtube: 'YouTube', whatsapp: 'WhatsApp', 'twitter-x': 'X', twitter: 'X', envelope: 'Email' };
   function renderSocials(list) {
     [$('#socials'), $('#footerSocials')].forEach(ul => list.forEach(l => {
-      const name = (l.icon.match(/bi-([a-z]+)/) || [, 'link'])[1];
+      const key = (l.icon.match(/bi-([a-z-]+)/) || [, 'link'])[1];
+      const name = SOCIAL_NAMES[key] || key.replace(/^./, c => c.toUpperCase());
       ul.append(el('li', {}, el('a', {
         href: l.href, target: '_blank', rel: 'noopener', 'aria-label': name, title: name
       }, el('i', { class: l.icon }))));
@@ -464,26 +588,22 @@
   /* ---------- Modal (details + gallery navigation) ---------- */
   const modal = $('#modal');
   const media = $('#modalMedia');
-  const speed = $('#speed');
+  // project videos use the same custom player as the other modes (shared/player.js, loaded on first use)
+  let player = null, playerMod = null;
+  const loadPlayer = () => (playerMod ||= import(ROOT + 'shared/player.js'));
+  const dropPlayer = () => { if (player) { player.destroy(); player = null; } };
   const closeModal = () => { if (modal.open) modal.close(); };
-  modal.addEventListener('close', () => { media.innerHTML = ''; });
+  modal.addEventListener('close', () => { dropPlayer(); media.innerHTML = ''; });
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   $('#modalClose').addEventListener('click', closeModal);
   $('#modalPrev').addEventListener('click', () => showProject(modalIndex - 1));
   $('#modalNext').addEventListener('click', () => showProject(modalIndex + 1));
   modal.addEventListener('keydown', e => {
-    if (e.target.closest('video')) return;
+    if (e.target.closest('video, .vp')) return; // the player has its own arrow keys (seek)
     if (e.key === 'ArrowLeft') showProject(modalIndex - 1);
     if (e.key === 'ArrowRight') showProject(modalIndex + 1);
   });
   media.addEventListener('click', e => { if (e.target.tagName === 'IMG') media.classList.toggle('zoomed'); });
-  speed.addEventListener('click', e => {
-    const rate = Number(e.target.dataset.rate);
-    const v = $('video', media);
-    if (!rate || !v) return;
-    v.playbackRate = rate;
-    $$('button', speed).forEach(b => b.classList.toggle('on', b === e.target));
-  });
 
   function openModal(list, index) {
     modalList = list;
@@ -491,22 +611,25 @@
     if (!modal.open) modal.showModal();
   }
 
+  let mediaToken = 0;
   function showMedia(item, title) {
+    dropPlayer();
     media.innerHTML = '';
     media.classList.remove('zoomed');
+    const token = ++mediaToken;
     if (item.video) {
-      // A narrated film plays at normal speed with its sound; the silent screen recordings play fast.
-      const rate = item.narrated ? 1 : PREVIEW_RATE;
-      const v = el('video', { src: item.video, controls: '', autoplay: '', loop: '', playsinline: '' });
-      v.muted = !item.narrated;
-      v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
-      media.append(v);
-      if (item.narrated) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-      speed.hidden = false;
-      $$('button', speed).forEach(b => b.classList.toggle('on', Number(b.dataset.rate) === rate));
+      // A narrated film plays at normal speed with its sound; the silent screen recordings play fast and loop.
+      loadPlayer().then(({ createPlayer }) => {
+        if (token !== mediaToken || !modal.open) return; // the visitor moved on while the player loaded
+        player = createPlayer({ src: item.video, poster: item.image || '', title, narrated: !!item.narrated, autoplay: true, rate: item.narrated ? 1 : PREVIEW_RATE, loop: !item.narrated });
+        media.append(player.el);
+      }).catch(() => { // fall back to the browser's own player
+        if (token !== mediaToken) return;
+        const v = el('video', { src: item.video, controls: '', autoplay: '', loop: '', playsinline: '' });
+        v.muted = !item.narrated; media.append(v);
+      });
     } else {
       media.append(el('img', { src: item.image, alt: title }));
-      speed.hidden = true;
     }
   }
 
@@ -694,11 +817,13 @@
     $('#nextQuote').addEventListener('click', () => goTo(current() + 1));
 
     // Autoplay, paused while the reader is hovering, focused or reading a full quote
-    let paused = false;
+    // and while the carousel is off screen (nobody is watching it move)
+    let paused = false, onScreen = false;
     ['pointerenter', 'focusin'].forEach(ev => track.addEventListener(ev, () => { paused = true; }));
     ['pointerleave', 'focusout'].forEach(ev => track.addEventListener(ev, () => { paused = false; }));
+    new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(track);
     if (!reduceMotion) setInterval(() => {
-      if (!paused && !document.hidden && !track.querySelector('.quote.open')) goTo(current() + 1);
+      if (!paused && onScreen && !document.hidden && !track.querySelector('.quote.open')) goTo(current() + 1);
     }, 5000);
   }
 
@@ -724,18 +849,6 @@
   dockMore.addEventListener('click', () => {
     const open = dock.classList.toggle('open');
     dockMore.setAttribute('aria-expanded', String(open));
-  });
-
-  /* ---------- Background music (off until the visitor asks) ---------- */
-  const audio = $('#bgAudio');
-  const soundBtn = $('#soundToggle');
-  audio.volume = 0.3;
-  soundBtn.addEventListener('click', () => {
-    const on = audio.paused;
-    if (on) audio.play().catch(() => {}); else audio.pause();
-    soundBtn.setAttribute('aria-pressed', String(on));
-    soundBtn.setAttribute('aria-label', on ? 'Mute background music' : 'Play background music');
-    soundBtn.firstElementChild.className = on ? 'bi bi-volume-up-fill' : 'bi bi-volume-mute-fill';
   });
 
   /* ---------- Contact (EmailJS) ---------- */
